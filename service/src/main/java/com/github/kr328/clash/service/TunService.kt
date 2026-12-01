@@ -114,6 +114,8 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
             reason = e.message
         } finally {
             withContext(NonCancellable) {
+                StatusProvider.runtimeReady = false
+                StatusProvider.tetheringReady = false
                 rootStopped?.cancelAndJoin()
                 root?.close()
                 TunModule.requestStop()
@@ -163,6 +165,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
     private suspend fun reportSharingFailure(error: Exception? = null, message: String? = error?.message) {
         if (error != null) Log.e("Root tethering failed", error)
+        StatusProvider.rootFailure = message ?: getString(R.string.root_tun_failed)
         withContext(Dispatchers.Main.immediate) {
             Toast.makeText(self, message?.lineSequence()?.firstOrNull() ?: getString(R.string.root_tun_failed), Toast.LENGTH_LONG).show()
         }

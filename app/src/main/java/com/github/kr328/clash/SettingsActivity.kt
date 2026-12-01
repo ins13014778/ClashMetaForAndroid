@@ -40,7 +40,7 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
     }
     private suspend fun SettingsDesign.checkGitHubUpdate() {
         val update = try {
-            GitHubUpdates.check(BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS)
+            GitHubUpdates.check(BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS, packageName)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

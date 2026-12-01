@@ -38,7 +38,10 @@ internal class AgentCommands(private val context: Context) {
             val runtime = status.runtimeState()
             put("running", runtime.running)
             put("ready", runtime.ready)
+            put("rootRouting", runtime.rootRouting)
             put("hotspotSharing", runtime.sharing)
+            put("hotspotRecording", runtime.sharing && service.rootHotspotLog)
+            put("rootFailure", runtime.rootFailure)
             put("activeProfile", service.activeProfile?.toString())
             if (runtime.ready) put("mode", withClash { queryTunnelState().mode.name.lowercase() })
         }

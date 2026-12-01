@@ -12,8 +12,37 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-// The privileged process only creates the TUN and passes its descriptor to the app.
+static int open_tun(void) {
+    int tun = open("/dev/tun", O_RDWR | O_CLOEXEC | O_NONBLOCK);
+    if (tun < 0) {
+        int first_error = errno;
+        tun = open("/dev/net/tun", O_RDWR | O_CLOEXEC | O_NONBLOCK);
+        if (tun < 0 && errno == ENOENT) {
+            errno = first_error;
+        }
+    }
+    return tun;
+}
+
+// Probe the same device as the routing session without creating an interface.
+static int probe_tun(void) {
+    if (geteuid() != 0) return 64;
+    int tun = open_tun();
+    if (tun < 0) return 65;
+
+    unsigned int features = 0;
+    int result = ioctl(tun, TUNGETFEATURES, &features);
+    close(tun);
+    if (result < 0 || !(features & IFF_TUN)) return 65;
+    puts("CMFA_ROOT_TUN_READY");
+    return EXIT_SUCCESS;
+}
+
+// The privileged process creates the TUN and passes its descriptor to the app.
 int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--probe") == 0) {
+        return probe_tun();
+    }
     if (argc != 4 || strlen(argv[1]) >= IFNAMSIZ ||
         strlen(argv[2]) >= sizeof(((struct sockaddr_un *)0)->sun_path) - 1) {
         return EXIT_FAILURE;
@@ -25,14 +54,7 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    int tun = open("/dev/tun", O_RDWR | O_CLOEXEC | O_NONBLOCK);
-    if (tun < 0) {
-        int first_error = errno;
-        tun = open("/dev/net/tun", O_RDWR | O_CLOEXEC | O_NONBLOCK);
-        if (tun < 0 && errno == ENOENT) {
-            errno = first_error;
-        }
-    }
+    int tun = open_tun();
     if (tun < 0) {
         perror("open TUN");
         return EXIT_FAILURE;

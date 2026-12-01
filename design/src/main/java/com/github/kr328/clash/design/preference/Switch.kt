@@ -17,6 +17,7 @@ interface SwitchPreference : Preference {
     var title: CharSequence?
     var summary: CharSequence?
     var listener: OnChangedListener?
+    var checked: Boolean
 }
 
 fun PreferenceScreen.switch(
@@ -24,6 +25,7 @@ fun PreferenceScreen.switch(
     @DrawableRes icon: Int? = null,
     @StringRes title: Int? = null,
     @StringRes summary: Int? = null,
+    confirmChange: suspend (Boolean) -> Boolean = { true },
     configure: SwitchPreference.() -> Unit = {},
 ): SwitchPreference {
     val binding = PreferenceSwitchBinding
@@ -48,6 +50,9 @@ fun PreferenceScreen.switch(
                 binding.summaryView.text = value
             }
         override var listener: OnChangedListener? = null
+        override var checked: Boolean
+            get() = binding.switchView.isChecked
+            set(value) { binding.switchView.isChecked = value }
         override var enabled: Boolean
             get() = binding.root.isEnabled
             set(value) {
@@ -82,16 +87,22 @@ fun PreferenceScreen.switch(
 
         binding.switchView.apply {
             isChecked = initialValue
+            var changing = false
 
             binding.root.setOnClickListener {
-                isChecked = !isChecked
+                if (changing || !impl.enabled) return@setOnClickListener
+                val next = !isChecked
+                changing = true
 
                 this@switch.launch(Dispatchers.Main) {
-                    withContext(Dispatchers.IO) {
-                        value.set(isChecked)
+                    try {
+                        if (!confirmChange(next) || !impl.enabled) return@launch
+                        withContext(Dispatchers.IO) { value.set(next) }
+                        isChecked = next
+                        impl.listener?.onChanged()
+                    } finally {
+                        changing = false
                     }
-
-                    impl.listener?.onChanged()
                 }
             }
         }

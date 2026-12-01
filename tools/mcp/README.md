@@ -45,7 +45,7 @@ python -m pip install -r tools/mcp/requirements.txt
 | `forwards_get` · `forwards_set` | 读取或替换 Mihomo TCP/UDP 端口转发，监听地址为 `127.0.0.1:端口` |
 | `hotspot_log` | 读取此前主动开启的热点连接日志 |
 
-例如用 `network_patch` 的 `changes` 一次提交 `{"rootMode":true,"rootTethering":true}`。初次 Root 授权、Android VPN 授权在手机上完成。
+例如用 `network_patch` 的 `changes` 一次提交 `{"rootMode":true,"rootTethering":true}`。保存前会验证 Root 授权和 TUN。初次 Root 授权、Android VPN 授权在手机上完成。`status` 返回 `rootRouting`、`hotspotSharing`、`hotspotRecording` 和 `rootFailure`，可据此检查实际启动结果。
 
 用 `core_patch` 的 `changes` 提交 `{"mixed-port":7890,"mode":"rule"}`，再用 `core_get` 确认生效端口。端口值 `0` 禁用监听，`null` 恢复继承配置。开启 Mihomo 的 `allow-lan` 前先在应用的覆盖设置中配置代理认证。控制器地址、凭据和原始订阅内容由手机界面管理。
 

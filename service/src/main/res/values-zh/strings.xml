@@ -29,4 +29,8 @@
     <string name="root_stage_running">运行 Root 路由会话</string>
     <string name="root_helper_unavailable">安装包里的 TUN 程序缺失或无法执行。</string>
     <string name="root_fd_unavailable">TUN 进程无法把有效的接口句柄交给应用。</string>
+    <string name="root_access_granted">已验证 Root 授权和 TUN 设备。</string>
+    <string name="root_su_missing">找不到可用的 su 命令，请检查手机的 Root 管理器。</string>
+    <string name="root_access_tun_unavailable">已获得 Root 授权，但设备的 TUN 无法打开。</string>
+    <string name="root_access_timeout">Root 校验超时，请检查 Root 管理器的授权提示。</string>
 </resources>

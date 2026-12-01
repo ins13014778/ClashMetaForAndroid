@@ -15,16 +15,36 @@ import com.github.kr328.clash.service.model.AccessControlMode
 class NetworkSettingsDesign(
     context: Context,
     private val settings: NetworkSettings,
+    private val confirmRoot: suspend () -> Boolean,
 ) : Design<NetworkSettingsDesign.Request>(context) {
     enum class Request {
-        StartAccessControlList, ShowRootDiagnostics, ShowHotspotLog, ApplyNetwork, EditRouting, ManageAgent
+        StartAccessControlList, CheckRootAccess, ShowRootDiagnostics, ShowHotspotLog, ApplyNetwork, EditRouting, ManageAgent
     }
+
+    private lateinit var rootAccess: ClickablePreference
+    private lateinit var rootMode: SwitchPreference
+    private lateinit var rootTethering: SwitchPreference
+    private lateinit var hotspotLog: SwitchPreference
 
     private val binding = DesignSettingsCommonBinding
         .inflate(context.layoutInflater, context.root, false)
 
     override val root: View
         get() = binding.root
+
+    fun updateRootAccess(summary: String) {
+        rootAccess.summary = summary
+    }
+
+    fun clearRootOptions() {
+        settings.rootMode = false
+        settings.rootTethering = false
+        settings.rootHotspotLog = false
+        rootMode.checked = false
+        rootTethering.checked = false
+        hotspotLog.checked = false
+        rootTethering.listener?.onChanged()
+    }
 
     init {
         binding.surface = surface
@@ -114,21 +134,28 @@ class NetworkSettingsDesign(
 
             category(R.string.root_options)
 
-            val rootMode = switch(
+            rootAccess = clickable(title = R.string.root_check_access, summary = R.string.root_check_explanation) {
+                clicked { requests.trySend(Request.CheckRootAccess) }
+            }
+
+            rootMode = switch(
                 value = settings::rootMode,
                 title = R.string.root_mode,
                 summary = R.string.root_mode_summary,
+                confirmChange = { enabled -> !enabled || confirmRoot() },
             )
-            val rootTethering = switch(
+            rootTethering = switch(
                 value = settings::rootTethering,
                 title = R.string.root_tethering,
                 summary = R.string.root_tethering_summary,
+                confirmChange = { enabled -> !enabled || confirmRoot() },
             )
 
-            val hotspotLog = switch(
+            hotspotLog = switch(
                 value = settings::rootHotspotLog,
                 title = R.string.hotspot_log_record,
                 summary = R.string.hotspot_log_summary,
+                confirmChange = { enabled -> !enabled || (settings.rootTethering && confirmRoot()) },
             )
             clickable(title = R.string.hotspot_log_view) {
                 clicked { requests.trySend(Request.ShowHotspotLog) }
@@ -151,7 +178,11 @@ class NetworkSettingsDesign(
                 val rootEnabled = settings.rootMode
                 val vpnEnabled = settings.enableVpn && !rootEnabled
                 rootTethering.enabled = settings.rootTethering || rootEnabled || vpnEnabled
-                hotspotLog.enabled = rootTethering.enabled && settings.rootTethering
+                hotspotLog.enabled = settings.rootTethering
+                if (!settings.rootTethering) {
+                    settings.rootHotspotLog = false
+                    hotspotLog.checked = false
+                }
             }
             vpn.listener = updateAvailability
             rootMode.listener = updateAvailability

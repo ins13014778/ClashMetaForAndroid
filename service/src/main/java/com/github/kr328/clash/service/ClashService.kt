@@ -65,6 +65,7 @@ class ClashService : BaseService() {
                 rootStopped = async(Dispatchers.IO) { session.awaitStopped() }
             }
             config.ready.await()
+            StatusProvider.rootRoutingReady = root != null
             StatusProvider.tetheringReady = root != null && store.rootTethering
             StatusProvider.runtimeReady = true
 
@@ -72,6 +73,7 @@ class ClashService : BaseService() {
                 val quit = select<Boolean> {
                     rootStopped?.onAwait {
                         reason = it
+                        StatusProvider.rootFailure = it
                         true
                     }
                     close.onEvent {
@@ -95,8 +97,12 @@ class ClashService : BaseService() {
             Log.e("Create clash runtime: ${e.message}", e)
 
             reason = e.message
+            if (store.rootMode) StatusProvider.rootFailure = reason
         } finally {
             withContext(NonCancellable) {
+                StatusProvider.runtimeReady = false
+                StatusProvider.rootRoutingReady = false
+                StatusProvider.tetheringReady = false
                 rootStopped?.cancelAndJoin()
                 root?.close()
                 stopSelf()

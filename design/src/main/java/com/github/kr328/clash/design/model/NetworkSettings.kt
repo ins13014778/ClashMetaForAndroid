@@ -19,6 +19,9 @@ data class NetworkSettings(
     var rootHotspotLog: Boolean,
     var dynamicNotification: Boolean,
 ) {
+    val requiresRoot: Boolean
+        get() = rootMode || rootTethering
+
     fun save(ui: UiStore, service: ServiceStore) {
         ui.enableVpn = enableVpn
         service.bypassPrivateNetwork = bypassPrivateNetwork

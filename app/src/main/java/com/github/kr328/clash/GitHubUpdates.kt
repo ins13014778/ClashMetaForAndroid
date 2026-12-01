@@ -14,7 +14,11 @@ internal object GitHubUpdates {
 
     data class Update(val version: String, val download: Uri?)
 
-    suspend fun check(installedVersion: String, supportedAbis: Array<String>): Update? = withContext(Dispatchers.IO) {
+    suspend fun check(
+        installedVersion: String,
+        supportedAbis: Array<String>,
+        packageName: String,
+    ): Update? = withContext(Dispatchers.IO) {
         val connection = URL("https://api.github.com/repos/$repository/releases/latest")
             .openConnection() as HttpURLConnection
         val release = try {
@@ -44,7 +48,8 @@ internal object GitHubUpdates {
             ?: throw IOException("Unexpected release tag")
         if (!isNewer(version, installedVersion.substringBefore('-'))) return@withContext null
 
-        val expected = "ClashMeta-Root-$tag-arm64-release.apk"
+        val variant = if (packageName == "com.github.metacubex.clash.root.recovery") "ClashMeta-Root-Recovery" else "ClashMeta-Root"
+        val expected = "$variant-$tag-arm64-release.apk"
         val assetUrl = "https://github.com/$repository/releases/download/$tag/$expected"
         val assets = release.getJSONArray("assets")
         val matches = (0 until assets.length()).any { index ->

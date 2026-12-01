@@ -14,6 +14,8 @@ class StatusProvider : ContentProvider() {
                 putBoolean("running", serviceRunning)
                 putBoolean("ready", runtimeReady)
                 putBoolean("sharing", tetheringReady)
+                putBoolean("rootRouting", rootRoutingReady)
+                putString("rootFailure", rootFailure)
                 putLong("configRevision", configRevision.get())
                 putBoolean("configSucceeded", configSucceeded)
             }
@@ -74,15 +76,18 @@ class StatusProvider : ContentProvider() {
 
         @Volatile var runtimeReady = false
         @Volatile var tetheringReady = false
+        @Volatile var rootRoutingReady = false
+        @Volatile var rootFailure: String? = null
 
         private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
 
         @Volatile var serviceRunning: Boolean = false
             set(value) {
-                field = value
-
                 runtimeReady = false
                 tetheringReady = false
+                rootRoutingReady = false
+                if (value) rootFailure = null
+                field = value
                 shouldStartClashOnBoot = value
             }
         var shouldStartClashOnBoot: Boolean

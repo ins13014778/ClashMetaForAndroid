@@ -414,4 +414,12 @@
     <string name="agent_control_disable">Disable access</string>
     <string name="agent_control_stopped">Enable loopback access for an MCP client connected through ADB.</string>
     <string name="agent_token_copy">Copy token</string>
+    <string name="root_check_access">Check Root access</string>
+    <string name="root_check_explanation">Authorization and TUN access are checked before enabling.</string>
+    <string name="root_check_in_progress">Checking Root access…</string>
+    <string name="root_runtime_both">Root proxy and hotspot sharing are active.</string>
+    <string name="root_runtime_local">Root proxy is active.</string>
+    <string name="root_runtime_sharing">Hotspot sharing is active.</string>
+    <string name="root_runtime_idle">Root routing is stopped. Apply changes and start Clash to use it.</string>
+    <string name="hotspot_log_not_running">Hotspot recording is inactive. Apply sharing and recording settings first.</string>
 </resources>

@@ -31,4 +31,8 @@
     <string name="root_stage_running">running the Root routing session</string>
     <string name="root_helper_unavailable">The installed TUN executable is missing or cannot run.</string>
     <string name="root_fd_unavailable">The TUN helper could not pass a valid descriptor to the app.</string>
+    <string name="root_access_granted">Root access and TUN device verified.</string>
+    <string name="root_su_missing">Root command unavailable. Install or enable Root in your manager.</string>
+    <string name="root_access_tun_unavailable">Root access granted. This device could not open the TUN interface.</string>
+    <string name="root_access_timeout">Root authorization timed out. Check the prompt in your Root manager.</string>
 </resources>

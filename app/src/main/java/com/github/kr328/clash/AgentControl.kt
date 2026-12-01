@@ -127,7 +127,11 @@ internal object AgentControl {
             val args = data["args"]?.jsonObject ?: kotlinx.serialization.json.JsonObject(emptyMap())
             runBlocking { withTimeout(58_000) { commands.run(operation, args).toString() } }
         } catch (e: Exception) {
-            val message = if (e is IllegalArgumentException || e is IllegalStateException) e.message else null
+            val message = when (e) {
+                is IllegalArgumentException, is IllegalStateException,
+                is com.github.kr328.clash.service.root.RootAccessException -> e.message
+                else -> null
+            }
             return respond(socket, "422 Unprocessable Entity",
                 org.json.JSONObject().put("error", message?.take(512) ?: "Operation failed or timed out").toString())
         }

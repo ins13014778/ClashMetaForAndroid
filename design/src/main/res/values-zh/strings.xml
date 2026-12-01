@@ -323,4 +323,12 @@
     <string name="agent_control_disable">关闭控制</string>
     <string name="agent_control_stopped">通过 ADB 转发连接 MCP 客户端。开启时会生成专用令牌。</string>
     <string name="agent_token_copy">复制令牌</string>
+    <string name="root_check_access">检查 Root 权限</string>
+    <string name="root_check_explanation">开启功能前会校验 Root 授权和 TUN。</string>
+    <string name="root_check_in_progress">正在检查 Root 权限…</string>
+    <string name="root_runtime_both">Root 透明代理和热点共享正在运行。</string>
+    <string name="root_runtime_local">Root 透明代理正在运行。</string>
+    <string name="root_runtime_sharing">热点共享规则已启动。</string>
+    <string name="root_runtime_idle">Root 路由未运行。保存设置并启动 Clash 后才会生效。</string>
+    <string name="hotspot_log_not_running">热点记录尚未运行，请先应用共享与记录设置并启动 Clash。</string>
 </resources>

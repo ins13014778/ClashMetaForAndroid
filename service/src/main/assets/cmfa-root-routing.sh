@@ -22,6 +22,7 @@ route_table=$((160000000 + uid))
 tether_table=$((170000000 + uid))
 output="cmfa_o_$uid"
 preroute="cmfa_p_$uid"
+shared="cmfa_s_$uid"
 dnsin="cmfa_di_$uid"
 forward="cmfa_f_$uid"
 blockout="cmfa_b_$uid"
@@ -85,6 +86,8 @@ cleanup() {
             remove_chain mangle OUTPUT "$output"
             remove_chain filter OUTPUT "$blockout"
             remove_chain mangle PREROUTING "$preroute"
+            ipt -t mangle -F "$shared" 2>/dev/null || true
+            ipt -t mangle -X "$shared" 2>/dev/null || true
             remove_chain nat PREROUTING "$dnsin"
             remove_chain filter FORWARD "$forward"
             ip "-$family" rule del pref 900 iif "$tun" lookup 97 suppress_prefixlength 0 2>/dev/null || true
@@ -196,6 +199,7 @@ setup_forwarding() {
         return
     fi
     ipt -t mangle -N "$preroute"
+    ipt -t mangle -N "$shared"
     ipt -t mangle -A PREROUTING -j "$preroute"
     # Some Android kernels ship IPv6 filter/mangle without the IPv6 NAT table.
     if [ "$family" = 4 ] || ipt -t nat -S PREROUTING >/dev/null 2>&1; then
@@ -240,23 +244,44 @@ get_tether_interfaces() {
         printf '%s\n' "$dump"
         case "$dump" in
             *' - TetheredState'*) ;;
-            *) iptables -w 2 -S tetherctrl_FORWARD 2>/dev/null || true ;;
+            *)
+                iptables -w 2 -S tetherctrl_FORWARD 2>/dev/null || true
+                ip -4 rule show 2>/dev/null || true
+                ip -6 rule show 2>/dev/null || true
+                ;;
         esac
     } | awk '
         $2 == "-" && $3 == "TetheredState" && $1 ~ /^[A-Za-z0-9_.:-]+$/ { print $1 }
         $1 == "-A" && $2 == "tetherctrl_FORWARD" && $3 == "-i" &&
             $4 ~ /^[A-Za-z0-9_.:-]+$/ && $5 == "-o" && NF == 8 &&
             $7 == "-g" && $8 == "tetherctrl_counters" { print $4 }
+        ($1 == "18000:" || $1 == "21000:") && $2 == "from" && $3 == "all" &&
+            $4 == "iif" && $5 != "lo" && $5 ~ /^[A-Za-z0-9_.:-]+$/ &&
+            $6 == "lookup" && NF == 7 { print $5 }
     ' | sort -u
 }
 
-downstream_prefixes() {
-    ip -o "-$1" addr show dev "$2" 2>/dev/null | awk '$3 == "inet" || $3 == "inet6" {
-        if ($4 ~ /^[0-9a-fA-F:.]+\/[0-9]+$/) print $4
-    }'
+network_addresses() {
+    assigned=$(ip -o addr show 2>/dev/null) || return 1
+    printf '%s\n' "$assigned" | awk '($3 == "inet" || $3 == "inet6") && $4 ~ /^[0-9a-fA-F:.]+\/[0-9]+$/ {
+        sub(/@.*/, "", $2)
+        if ($2 ~ /^[A-Za-z0-9_.:-]+$/) print $2, $3, $4
+    }' | sort -u
+}
+
+address_interfaces() {
+    printf '%s\n' "$1" | awk 'NF && $1 != iface { iface = $1; print iface }'
+}
+
+downstream_addresses() {
+    printf '%s\n' "$1" | awk -v downstream="$interfaces" '
+        BEGIN { split(downstream, names); for (i in names) selected[names[i]] = 1 }
+        NF && ($1 in selected) { print }
+    '
 }
 
 refresh_forwarding() {
+    downstreams=$1
     prefixes=
     for family in 4 6; do
         firewall=iptables
@@ -276,6 +301,7 @@ refresh_forwarding() {
         fi
         remove_downstream_rules
         ipt -t mangle -F "$preroute" || return
+        ipt -t mangle -F "$shared" || return
         if [ "$dns_nat" = 1 ]; then
             ipt -t nat -F "$dnsin" || return
         fi
@@ -284,11 +310,13 @@ refresh_forwarding() {
             run ip "-$family" rule add pref 1100 iif "$downstream" lookup "$tether_table" || return
             ipt -A "$forward" -i "$downstream" -o "$tun" -j ACCEPT || return
             ipt -A "$forward" -i "$tun" -o "$downstream" -j ACCEPT || return
-            subnet=$(downstream_prefixes "$family" "$downstream")
+            subnet=$(printf '%s\n' "$downstreams" | awk -v device="$downstream" -v family="$family" '
+                $1 == device && (($2 == "inet" && family == 4) || ($2 == "inet6" && family == 6)) { print $3 }
+            ')
             prefixes="$prefixes $subnet"
             addresses=$(printf '%s\n' "$subnet" | cut -d/ -f1)
             for protocol in udp tcp; do
-                ipt -t mangle -A "$preroute" -i "$downstream" -p "$protocol" --dport 53 \
+                ipt -t mangle -A "$shared" -i "$downstream" -p "$protocol" --dport 53 \
                     -j MARK --set-xmark "$mark" || return
                 if [ "$dns_nat" = 1 ]; then
                     for address in $addresses; do
@@ -298,12 +326,14 @@ refresh_forwarding() {
                 fi
             done
             for address in $addresses; do
-                ipt -t mangle -A "$preroute" -i "$downstream" -d "$address" -j RETURN || return
+                ipt -t mangle -A "$shared" -i "$downstream" -d "$address" -j RETURN || return
             done
         done
-        bypass_destinations mangle "$preroute" || return
+        bypass_destinations mangle "$shared" || return
+        ipt -t mangle -A "$shared" -j MARK --set-xmark "$mark" || return
+        # Match downstream ingress first so uplink packets skip all sharing rules.
         for downstream in $interfaces; do
-            ipt -t mangle -A "$preroute" -i "$downstream" -j MARK --set-xmark "$mark" || return
+            ipt -t mangle -A "$preroute" -i "$downstream" -g "$shared" || return
         done
     done
     printf '%s\n' "$interfaces" > "$status_file"
@@ -325,25 +355,40 @@ if [ "$share" = 1 ]; then
             ;;
     esac
     interfaces=$(get_tether_interfaces)
-    refresh_forwarding
+    topology=$(network_addresses)
+    link_names=$(address_interfaces "$topology")
+    applied=$(downstream_addresses "$topology")
+    refresh_forwarding "$applied"
     session_pid=$$
     (
         trap - EXIT
-        trap 'exit 0' HUP INT TERM
-        topology=$(ip -o addr show 2>/dev/null | awk '{print $2, $3, $4}')
+        timer=
+        trap 'if [ -n "$timer" ]; then kill "$timer" 2>/dev/null || true; fi; exit 0' HUP INT TERM
         checks=0
-        while sleep 3; do
-            next_topology=$(ip -o addr show 2>/dev/null | awk '{print $2, $3, $4}')
+        while :; do
+            sleep 3 &
+            timer=$!
+            wait "$timer" || exit 1
+            timer=
+            next_topology=$(network_addresses) || continue
             checks=$((checks + 1))
-            if [ "$next_topology" = "$topology" ] && [ "$checks" -lt 5 ]; then
+            next_links=$link_names
+            next_downstreams=$applied
+            if [ "$next_topology" != "$topology" ]; then
+                next_links=$(address_interfaces "$next_topology")
+                next_downstreams=$(downstream_addresses "$next_topology")
+                topology=$next_topology
+            fi
+            if [ "$next_links" = "$link_names" ] && [ "$next_downstreams" = "$applied" ] && [ "$checks" -lt 5 ]; then
                 continue
             fi
             checks=0
+            link_names=$next_links
             latest=$(get_tether_interfaces)
-            if [ "$latest" != "$interfaces" ] || [ "$next_topology" != "$topology" ]; then
-                topology=$next_topology
+            if [ "$latest" != "$interfaces" ] || [ "$next_downstreams" != "$applied" ]; then
                 interfaces=$latest
-                refresh_forwarding || { kill -TERM "$session_pid"; exit 1; }
+                applied=$(downstream_addresses "$topology")
+                refresh_forwarding "$applied" || { kill -TERM "$session_pid"; exit 1; }
             fi
         done
     ) </dev/null &

@@ -146,15 +146,13 @@ internal class RootTunSession private constructor(
         private const val DNS4 = "172.28.227.2"
         private const val DNS6 = "fd31:141e:5bb4::2"
 
-        private fun quote(value: String): String = "'${value.replace("'", "'\\''")}'"
-
         suspend fun open(
             context: Context,
             captureDevice: Boolean,
             shareTethering: Boolean,
             ipv6: Boolean,
         ): RootTunSession {
-            val helper = File(context.applicationInfo.nativeLibraryDir, "libcmfa_root_tun.so")
+            val helper = RootAccess.helper(context)
             if (!helper.canExecute()) throw IOException(context.getString(R.string.root_helper_unavailable))
 
             val dir = File(context.cacheDir, "root-tun").apply { mkdirs() }
@@ -180,7 +178,7 @@ internal class RootTunSession private constructor(
                     if (captureDevice) "1" else "0", if (shareTethering) "1" else "0",
                     if (ipv6) "1" else "0", IPV4, IPV6, DNS4, DNS6, downstreams.absolutePath,
                 )
-                val command = "exec /system/bin/sh ${args.joinToString(" ", transform = ::quote)} 2>${quote(log.absolutePath)}"
+                val command = "exec /system/bin/sh ${args.joinToString(" ", transform = RootAccess::quote)} 2>${RootAccess.quote(log.absolutePath)}"
                 val shell = try {
                     ProcessBuilder("su", "-c", command).start()
                 } catch (e: IOException) {
