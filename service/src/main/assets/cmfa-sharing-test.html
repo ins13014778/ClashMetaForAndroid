@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clash Meta · Sharing test</title>
+<style>
+  body { font: 16px/1.55 system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 32rem; color: #162235; background: #f4f7fc; }
+  h1 { font-size: 1.55rem; }
+  button { font: inherit; padding: .75rem 1.25rem; border: 0; border-radius: .6rem; background: #1755a5; color: #fff; }
+  button:disabled { opacity: .65; }
+  pre { white-space: pre-wrap; font: inherit; }
+</style>
+<h1 id="title"></h1>
+<p id="description"></p>
+<button id="start" type="button"></button>
+<pre id="result" role="status"></pre>
+<script>
+'use strict';
+const includeInternet = __CMFA_ALLOW_INTERNET__;
+const chinese = navigator.language.toLowerCase().startsWith('zh');
+const tr = (zh, en) => chinese ? zh : en;
+const test = document.querySelector('#start');
+const result = document.querySelector('#result');
+document.querySelector('#title').textContent = tr('共享网络实测', 'Sharing speed test');
+document.querySelector('#description').textContent = includeInternet
+  ? tr('先测手机到本设备，再从本设备通过共享网络访问 Cloudflare。两项均会传输测试数据。', 'Measures the connection between this device and the phone, then reaches Cloudflare through sharing. Both tests transfer data.')
+  : tr('只测手机到本设备的局域网连接。', 'Measures the local connection between this device and the phone.');
+test.textContent = tr('开始测速', 'Start test');
+const edge = 'https://speed.cloudflare.com/';
+const mb = 1024 * 1024;
+const local = new URL('.', location.href);
+
+async function request(url, init = {}) {
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), 16000);
+  try {
+    const response = await fetch(url, {cache: 'no-store', signal: abort.signal, ...init});
+    if (!response.ok) throw new Error(String(response.status));
+    const egressIp = response.headers.get('cf-meta-ip');
+    const size = response.headers.has('content-length') ? Number(response.headers.get('content-length')) : null;
+    if (response.body) {
+      const reader = response.body.getReader();
+      let bytes = 0;
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) return {bytes, size, egressIp};
+        bytes += chunk.value.byteLength;
+      }
+    }
+    const bytes = (await response.arrayBuffer()).byteLength;
+    return {bytes, size, egressIp};
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function downloadUrl(remote, bytes) {
+  const url = new URL(remote ? '__down' : 'down', remote ? edge : local);
+  url.searchParams.set('bytes', String(bytes));
+  url.searchParams.set('r', String(Math.random()));
+  return url;
+}
+
+function show(label, sample) {
+  return label + '\n' + sample.latencyMs.toFixed(1) + ' ms  ·  ↓ ' + sample.downloadMbps.toFixed(1) +
+    ' Mbps  ·  ↑ ' + sample.uploadMbps.toFixed(1) + ' Mbps' +
+    (sample.egressIp ? '\n' + tr('公网出口', 'Public egress') + '  ' + sample.egressIp : '');
+}
+
+async function measure(remote) {
+  const latencies = [];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const started = performance.now();
+    await request(remote ? downloadUrl(true, 0) : new URL('ping', local));
+    if (attempt > 0) latencies.push(performance.now() - started);
+  }
+  latencies.sort((a, b) => a - b);
+
+  // Keep the final sample long enough for fast links while bounding transfer size.
+  let started = performance.now();
+  const warmup = await request(downloadUrl(remote, 2 * mb));
+  const cap = remote ? 12 * mb : 24 * mb;
+  const suggested = Math.round(warmup.bytes * 400 / Math.max(1, performance.now() - started));
+  const size = Math.min(cap, Math.max(2 * mb, suggested));
+  started = performance.now();
+  const downloads = await Promise.all(Array.from({length: 4}, () => request(downloadUrl(remote, size))));
+  const downloadMbps = downloads.reduce((bytes, d) => bytes + d.bytes, 0) * 8 / 1000 / Math.max(1, performance.now() - started);
+  if (downloads.some(d => d.bytes !== size)) throw new Error('Incomplete download');
+
+  const upload = new Uint8Array(size);
+  crypto.getRandomValues(upload.subarray(0, 65536));
+  for (let written = 65536; written < size; written *= 2) {
+    upload.copyWithin(written, 0, Math.min(written, size - written));
+  }
+  started = performance.now();
+  await Promise.all(Array.from({length: 4}, () => request(new URL(remote ? '__up' : 'up', remote ? edge : local), {
+    method: 'POST', body: upload,
+  })));
+  const uploadMbps = upload.byteLength * 4 * 8 / 1000 / Math.max(1, performance.now() - started);
+  const egressIp = downloads.find(d => d.egressIp)?.egressIp || null;
+  return {latencyMs: latencies[2], downloadMbps, uploadMbps, egressIp};
+}
+
+test.onclick = async () => {
+  test.disabled = true;
+  let lan;
+  try {
+    result.textContent = tr('正在测量局域网…', 'Measuring the local link…');
+    lan = await measure(false);
+    result.textContent = show(tr('手机 ↔ 本设备', 'Phone ↔ this device'), lan);
+    await request(new URL('report', local), {method: 'POST', body: JSON.stringify({lan})});
+    if (includeInternet) {
+      const lanText = result.textContent;
+      result.textContent += '\n\n' + tr('正在测量公网…', 'Measuring internet access…');
+      try {
+        const internet = await measure(true);
+        result.textContent = lanText + '\n\n' + show('Cloudflare', internet);
+        await request(new URL('report', local), {method: 'POST', body: JSON.stringify({lan, internet})});
+      } catch {
+        result.textContent = lanText + '\n\n' + tr('公网测试未完成，请检查节点和共享设备能否访问 Cloudflare。', 'Internet test incomplete. Check whether this device can reach Cloudflare through sharing.');
+      }
+    }
+  } catch {
+    if (!lan) result.textContent = tr('局域网测试未完成，请在 Clash 内重新开启测速。', 'The local test did not finish. Start a new session in Clash.');
+  }
+};
+</script>
+</html>

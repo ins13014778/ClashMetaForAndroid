@@ -141,6 +141,28 @@ internal class AgentCommands(private val context: Context) {
             }
             result(ProxyConfiguration.change(context) { it.copy(portForwards = tunnels) }.await())
         }
+        "sharing_status" -> json.parseToJsonElement(withClash { querySharingStatus() })
+        "sharing_set_device" -> {
+            val mac = args.string("mac").lowercase()
+            val target = args.getValue("target").let {
+                if (it == JsonNull) null else args.string("target")
+            }
+            withClash { setSharedDevicePolicy(mac, target) }
+            result("saved")
+        }
+        "sharing_test_start" -> {
+            val mac = args.string("mac").lowercase()
+            val internet = args["internet"]?.jsonPrimitive?.let {
+                require(!it.isString) { "internet must be a boolean" }
+                it.boolean
+            } ?: false
+            json.parseToJsonElement(withClash { startSharedDeviceTest(mac, internet) })
+        }
+        "sharing_test_status" -> json.parseToJsonElement(withClash { querySharedDeviceTest() })
+        "sharing_test_stop" -> {
+            withClash { stopSharedDeviceTest() }
+            result("stopped")
+        }
         "hotspot_log" -> buildJsonObject { put("entries", withClash { queryHotspotLog() }) }
         else -> throw IllegalArgumentException("Unknown operation")
     }

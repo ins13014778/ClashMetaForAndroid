@@ -62,8 +62,8 @@ subprojects {
             minSdk = 21
             targetSdk = 35
 
-            versionName = "2.11.37.6"
-            versionCode = 211043
+            versionName = "2.11.37.7"
+            versionCode = 211044
 
             resValue("string", "release_name", "v$versionName")
             resValue("integer", "release_code", "$versionCode")
@@ -87,7 +87,7 @@ subprojects {
 
         ndkVersion = "29.0.14206865"
 
-        compileSdkVersion(defaultConfig.targetSdk!!)
+        compileSdkVersion(36)
 
         if (isApp) {
             packagingOptions {

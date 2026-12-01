@@ -8,7 +8,10 @@ import com.github.kr328.clash.service.data.Selection
 import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.remote.IClashManager
 import com.github.kr328.clash.service.remote.ILogObserver
+import com.github.kr328.clash.service.root.SharingRuntime
 import com.github.kr328.clash.service.store.ServiceStore
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.github.kr328.clash.service.util.sendOverrideChanged
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -78,6 +81,17 @@ class ClashManager(private val context: Context) : IClashManager,
     }
 
     override fun queryHotspotLog(): String = Clash.queryHotspotLog()
+
+    override fun querySharingStatus(): String = Json.encodeToString(SharingRuntime.status(context))
+
+    override fun setSharedDevicePolicy(mac: String, target: String?) = SharingRuntime.setPolicy(context, mac, target)
+
+    override fun startSharedDeviceTest(mac: String, internet: Boolean): String =
+        Json.encodeToString(SharingRuntime.startTest(context, mac, internet))
+
+    override fun querySharedDeviceTest(): String = Json.encodeToString(SharingRuntime.testStatus())
+
+    override fun stopSharedDeviceTest() = SharingRuntime.stopTest()
 
     override fun setLogObserver(observer: ILogObserver?) {
         synchronized(this) {

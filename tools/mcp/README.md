@@ -43,6 +43,10 @@ python -m pip install -r tools/mcp/requirements.txt
 | `core_get` · `core_patch` | 查看覆盖值和生效的监听端口，设置监听端口、局域网代理、DNS、模式、主机映射、嗅探、日志级别等 |
 | `routing_get` · `routing_set` | 按顺序读取或替换应用、精确域名和域名后缀规则 |
 | `forwards_get` · `forwards_set` | 读取或替换 Mihomo TCP/UDP 端口转发，监听地址为 `127.0.0.1:端口` |
+| `sharing_status` | 查看当前接管的接口、设备地址、MAC、已保存分流和可选目标 |
+| `sharing_set_device` | 为在线设备指定规则模式的节点或策略组，`target: null` 恢复跟随配置 |
+| `sharing_test_start` | 为选定设备开启 3 分钟测速会话，由该设备打开返回的 URL。可选 Cloudflare 实测 |
+| `sharing_test_status` · `sharing_test_stop` | 读取测速结果或关闭临时监听 |
 | `hotspot_log` | 读取此前主动开启的热点连接日志 |
 
 例如用 `network_patch` 的 `changes` 一次提交 `{"rootMode":true,"rootTethering":true}`。保存前会验证 Root 授权和 TUN。初次 Root 授权、Android VPN 授权在手机上完成。`status` 返回 `rootRouting`、`hotspotSharing`、`hotspotRecording` 和 `rootFailure`，可据此检查实际启动结果。

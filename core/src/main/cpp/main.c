@@ -149,6 +149,13 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeStopRootTun(JNIEnv *env, jo
 }
 
 JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeSetSharedDeviceRoutes(JNIEnv *env, jobject thiz,
+                                                                          jstring routes) {
+    scoped_string value = get_string(routes);
+    setSharedDeviceRoutes(value);
+}
+
+JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeSetHotspotNetworks(JNIEnv *env, jobject thiz,
                                                                        jstring addresses) {
     scoped_string value = get_string(addresses);

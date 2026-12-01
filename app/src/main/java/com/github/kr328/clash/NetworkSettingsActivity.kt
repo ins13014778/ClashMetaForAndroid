@@ -25,6 +25,7 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
         val service = ServiceStore(this)
         var baseline = withContext(Dispatchers.IO) { NetworkSettings.read(uiStore, service) }
         val draft = baseline.copy()
+        val sharing = SharingDialogs(this)
         val design = NetworkSettingsDesign(this, draft, ::confirmRoot)
         setContentDesign(design)
         if (draft.requiresRoot) confirmRoot()
@@ -44,6 +45,7 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
                             startActivity(AccessControlActivity::class.intent)
                         NetworkSettingsDesign.Request.CheckRootAccess -> confirmRoot()
                         NetworkSettingsDesign.Request.ShowRootDiagnostics -> showRootDiagnostics()
+                        NetworkSettingsDesign.Request.ManageSharing -> sharing.show()
                         NetworkSettingsDesign.Request.ShowHotspotLog -> showHotspotLog()
                         NetworkSettingsDesign.Request.EditRouting -> {
                             try {

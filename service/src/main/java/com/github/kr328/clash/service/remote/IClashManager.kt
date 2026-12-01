@@ -24,4 +24,9 @@ interface IClashManager {
 
     fun setLogObserver(observer: ILogObserver?)
     fun queryHotspotLog(): String
+    fun querySharingStatus(): String
+    fun setSharedDevicePolicy(mac: String, target: String?)
+    fun startSharedDeviceTest(mac: String, internet: Boolean): String
+    fun querySharedDeviceTest(): String
+    fun stopSharedDeviceTest()
 }

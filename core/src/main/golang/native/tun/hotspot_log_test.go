@@ -36,7 +36,7 @@ func TestHotspotLogFiltersAndBoundsEntries(t *testing.T) {
 	}
 
 	metadata.SrcIP = netip.MustParseAddr("fd12:3456::42")
-	for i := range hotspotLogCapacity + 4 {
+	for i := 0; i < hotspotLogCapacity+4; i++ {
 		metadata.Host = fmt.Sprintf("site%d.example.com", i)
 		RecordHotspotDestination(&metadata)
 	}

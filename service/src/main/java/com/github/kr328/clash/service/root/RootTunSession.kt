@@ -27,6 +27,7 @@ internal class RootTunSession private constructor(
     private val shell: java.lang.Process,
     private val errorLog: File,
     private val hotspotPrefixes: File?,
+    private val sharingFiles: SharingFiles?,
 ) {
     private enum class Stage(@StringRes val title: Int) {
         ROOT_AUTH(R.string.root_stage_auth),
@@ -43,9 +44,29 @@ internal class RootTunSession private constructor(
     private val outputLine = StringBuilder()
     private val signals = mutableSetOf<String>()
 
+    private data class SharingFiles(val events: File, val peers: File)
+
     suspend fun awaitStopped(): String {
+        val files = sharingFiles
+        if (files == null) {
+            waitForExit()
+            return failure().message.orEmpty()
+        }
+        val watcher = TetheringWatcher(context)
+        try {
+            return awaitSharingStopped(files, watcher)
+        } finally {
+            watcher.close()
+        }
+    }
+
+    private suspend fun awaitSharingStopped(files: SharingFiles, watcher: TetheringWatcher): String {
         val prefixes = hotspotPrefixes
         var lastModified = -1L
+        var lastPeers = ""
+        var lastPeerWrite = -1L
+        val peerBuffer = CharArray(SharingRuntime.MAX_PEER_BYTES)
+        var lastEvents: String? = null
         while (isRunning()) {
             if (prefixes != null) {
                 val modified = prefixes.lastModified()
@@ -55,7 +76,39 @@ internal class RootTunSession private constructor(
                     lastModified = modified
                 }
             }
-            delay(if (prefixes == null) 250 else 750)
+            val peerWrite = files.peers.lastModified()
+            if (peerWrite != lastPeerWrite) {
+                val encoded = runCatching {
+                    files.peers.bufferedReader().use { reader ->
+                        val length = reader.read(peerBuffer)
+                        if (length in 1 until peerBuffer.size) String(peerBuffer, 0, length) else ""
+                    }
+                }.getOrDefault("")
+                if (encoded == lastPeers) {
+                    lastPeerWrite = peerWrite
+                } else {
+                    SharingPeers.parse(encoded)?.let {
+                        SharingRuntime.update(it, files.events.isFile)
+                        lastPeers = encoded
+                        lastPeerWrite = peerWrite
+                    }
+                }
+            }
+            val events = withTimeoutOrNull(750) { watcher.events.receive() }
+            if (events != null && lastEvents != events) {
+                val pending = File(files.events.parentFile, "tether-events.pending")
+                val written = runCatching {
+                    pending.writeText(events)
+                    Os.rename(pending.absolutePath, files.events.absolutePath)
+                }.isSuccess
+                if (written) lastEvents = events else files.events.delete()
+                lastPeers = ""
+                lastPeerWrite = -1L
+                runCatching {
+                    shell.outputStream.write("TOPOLOGY\n".toByteArray(Charsets.US_ASCII))
+                    shell.outputStream.flush()
+                }
+            }
         }
         return failure().message.orEmpty()
     }
@@ -70,6 +123,7 @@ internal class RootTunSession private constructor(
                     Log.w("Root routing cleanup timed out")
                 }
             } finally {
+                if (sharingFiles != null) SharingRuntime.close()
                 Clash.stopRootTun()
                 Clash.clearHotspotLog()
                 runCatching { shell.inputStream.close() }
@@ -162,6 +216,11 @@ internal class RootTunSession private constructor(
             }
             val log = File(dir, "routing.log").apply { writeText("") }
             val downstreams = File(dir, "downstreams").apply { writeText("") }
+            val eventFile = File(dir, "downstreams.events").apply { delete() }
+            val peerFile = File(dir, "downstreams.peers").apply { delete() }
+            val sharingFiles = if (shareTethering) {
+                SharingFiles(eventFile, peerFile.apply { writeText("") })
+            } else null
             val prefixesFile = File(dir, "downstreams.prefixes")
             val hotspotPrefixes = if (shareTethering && ServiceStore(context).rootHotspotLog) {
                 prefixesFile.apply { writeText("") }
@@ -184,7 +243,7 @@ internal class RootTunSession private constructor(
                 } catch (e: IOException) {
                     throw IOException(context.getString(R.string.root_permission_required), e)
                 }
-                val session = RootTunSession(context, shell, log, hotspotPrefixes)
+                val session = RootTunSession(context, shell, log, hotspotPrefixes, sharingFiles)
                 try {
                     session.receiveTun(server).use { tun ->
                         session.expect("TUN")
@@ -195,6 +254,7 @@ internal class RootTunSession private constructor(
                     shell.outputStream.write("START\n".toByteArray(Charsets.US_ASCII))
                     shell.outputStream.flush()
                     session.expect("READY")
+                    if (sharingFiles != null) SharingRuntime.start(context)
                     session
                 } catch (e: CancellationException) {
                     session.close()

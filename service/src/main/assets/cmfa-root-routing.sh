@@ -15,6 +15,8 @@ dns4=$1
 dns6=$2
 status_file=$3
 prefix_file="${status_file}.prefixes"
+event_file="${status_file}.events"
+peer_file="${status_file}.peers"
 
 mark_value=0x10000000
 mark="$mark_value/$mark_value"
@@ -102,6 +104,9 @@ cleanup() {
     fi
     if [ "$routing_started" = 1 ]; then
         : > "$status_file" || true
+        if [ -f "$peer_file" ]; then
+            : > "$peer_file" || true
+        fi
         if [ -f "$prefix_file" ]; then
             : > "$prefix_file" || true
         fi
@@ -200,6 +205,8 @@ setup_forwarding() {
     fi
     ipt -t mangle -N "$preroute"
     ipt -t mangle -N "$shared"
+    bypass_destinations mangle "$shared"
+    ipt -t mangle -A "$shared" -j MARK --set-xmark "$mark"
     ipt -t mangle -A PREROUTING -j "$preroute"
     # Some Android kernels ship IPv6 filter/mangle without the IPv6 NAT table.
     if [ "$family" = 4 ] || ipt -t nat -S PREROUTING >/dev/null 2>&1; then
@@ -280,73 +287,145 @@ downstream_addresses() {
     '
 }
 
+select_interfaces() {
+    if [ -f "$event_file" ]; then
+        # A successfully registered framework callback is authoritative, even when empty.
+        awk '$0 ~ /^[A-Za-z0-9_.:-]+$/ && length($0) <= 15 && $0 != "lo"' "$event_file" | sort -u
+    else
+        get_tether_interfaces
+    fi
+}
+
+contains_line() {
+    case "
+$1
+" in
+        *"
+$2
+"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+configure_downstream_address() {
+    action=$1
+    device=$2
+    address=${3%/*}
+    position=$action
+    if [ "$action" = -A ]; then position=-I; fi
+    ipt -t mangle "$position" "$shared" -i "$device" -d "$address" -j RETURN || return
+    if [ "$dns_nat" = 1 ]; then
+        for transport in udp tcp; do
+            ipt -t nat "$action" "$dnsin" -i "$device" -d "$address" -p "$transport" \
+                --dport 53 -j DNAT --to-destination "$dns" || return
+        done
+    fi
+}
+
+configure_downstream() {
+    action=$1
+    device=$2
+    if [ "$family" = 6 ] && [ "$ipv6" = 0 ]; then
+        ipt "$action" "$forward" -i "$device" ! -o "$device" -j REJECT
+        return
+    fi
+    if [ "$action" = -A ]; then
+        run ip "-$family" rule add pref 1100 iif "$device" lookup "$tether_table" || return
+    fi
+    ipt "$action" "$forward" -i "$device" -o "$tun" -j ACCEPT || return
+    ipt "$action" "$forward" -i "$tun" -o "$device" -j ACCEPT || return
+    for transport in udp tcp; do
+        ipt -t mangle "$action" "$preroute" -i "$device" -p "$transport" --dport 53 \
+            -j MARK --set-xmark "$mark" || return
+    done
+    ipt -t mangle "$action" "$preroute" -i "$device" -g "$shared" || return
+    if [ "$action" = -D ]; then
+        # A disconnected interface may already have lost its kernel association.
+        ip "-$family" rule del pref 1100 iif "$device" lookup "$tether_table" 2>/dev/null || true
+    fi
+}
+
 refresh_forwarding() {
-    downstreams=$1
-    prefixes=
+    old_interfaces=$1
+    old_addresses=$2
+    new_addresses=$3
     for family in 4 6; do
         firewall=iptables
         dns=$dns4
         dns_nat=1
+        kind=inet
         if [ "$family" = 6 ]; then
             firewall=ip6tables
             dns=$dns6
             dns_nat=$ipv6_dns_nat
+            kind=inet6
         fi
-        if [ "$family" = 6 ] && [ "$ipv6" = 0 ]; then
-            ipt -F "$forward" || return
-            for downstream in $interfaces; do
-                ipt -A "$forward" -i "$downstream" ! -o "$downstream" -j REJECT || return
-            done
-            continue
-        fi
-        remove_downstream_rules
-        ipt -t mangle -F "$preroute" || return
-        ipt -t mangle -F "$shared" || return
-        if [ "$dns_nat" = 1 ]; then
-            ipt -t nat -F "$dnsin" || return
-        fi
-        ipt -F "$forward" || return
-        for downstream in $interfaces; do
-            run ip "-$family" rule add pref 1100 iif "$downstream" lookup "$tether_table" || return
-            ipt -A "$forward" -i "$downstream" -o "$tun" -j ACCEPT || return
-            ipt -A "$forward" -i "$tun" -o "$downstream" -j ACCEPT || return
-            subnet=$(printf '%s\n' "$downstreams" | awk -v device="$downstream" -v family="$family" '
-                $1 == device && (($2 == "inet" && family == 4) || ($2 == "inet6" && family == 6)) { print $3 }
-            ')
-            prefixes="$prefixes $subnet"
-            addresses=$(printf '%s\n' "$subnet" | cut -d/ -f1)
-            for protocol in udp tcp; do
-                ipt -t mangle -A "$shared" -i "$downstream" -p "$protocol" --dport 53 \
-                    -j MARK --set-xmark "$mark" || return
-                if [ "$dns_nat" = 1 ]; then
-                    for address in $addresses; do
-                        ipt -t nat -A "$dnsin" -i "$downstream" -d "$address" -p "$protocol" \
-                            --dport 53 -j DNAT --to-destination "$dns" || return
-                    done
+        if [ "$family" = 4 ] || [ "$ipv6" = 1 ]; then
+            # Address changes leave the interface route and unrelated connections alone.
+            additions=$(printf '%s\n' "$new_addresses" | awk -v kind="$kind" '$2 == kind { print $1, $3 }')
+            removals=$(printf '%s\n' "$old_addresses" | awk -v kind="$kind" '$2 == kind { print $1, $3 }')
+            while read -r device address; do
+                [ -n "$device" ] || continue
+                if ! contains_line "$removals" "$device $address"; then
+                    configure_downstream_address -A "$device" "$address" || return
                 fi
-            done
-            for address in $addresses; do
-                ipt -t mangle -A "$shared" -i "$downstream" -d "$address" -j RETURN || return
-            done
-        done
-        bypass_destinations mangle "$shared" || return
-        ipt -t mangle -A "$shared" -j MARK --set-xmark "$mark" || return
-        # Match downstream ingress first so uplink packets skip all sharing rules.
+            done <<EOF
+$additions
+EOF
+            while read -r device address; do
+                [ -n "$device" ] || continue
+                if ! contains_line "$additions" "$device $address"; then
+                    configure_downstream_address -D "$device" "$address" || return
+                fi
+            done <<EOF
+$removals
+EOF
+        fi
         for downstream in $interfaces; do
-            ipt -t mangle -A "$preroute" -i "$downstream" -g "$shared" || return
+            if ! contains_line "$old_interfaces" "$downstream"; then
+                configure_downstream -A "$downstream" || return
+            fi
+        done
+        for downstream in $old_interfaces; do
+            if ! contains_line "$interfaces" "$downstream"; then
+                configure_downstream -D "$downstream" || return
+            fi
         done
     done
     printf '%s\n' "$interfaces" > "$status_file"
     if [ -f "$prefix_file" ]; then
-        printf '%s\n' "$prefixes" > "$prefix_file"
+        printf '%s\n' "$new_addresses" | awk -v ipv6="$ipv6" '$2 == "inet" || ($2 == "inet6" && ipv6 == 1) { print $3 }' > "$prefix_file"
     fi
+}
+
+publish_peers() {
+    [ -f "$peer_file" ] || return 0
+    neighbors=
+    if [ -n "$interfaces" ]; then
+        neighbors=$(ip -o neigh show 2>/dev/null) || return 0
+    fi
+    # Frame the snapshot so readers ignore an unfinished write.
+    {
+        printf 'V1\n'
+        for device in $interfaces; do printf 'IFACE %s\n' "$device"; done
+        printf '%s\n' "$applied" | awk 'NF == 3 { print "LINK", $1, $3 }'
+        printf '%s\n' "$neighbors" | awk -v names="$interfaces" '
+            BEGIN { n = split(names, interfaces); for (i = 1; i <= n; i++) active[interfaces[i]] = 1 }
+            $1 ~ /^[0-9a-fA-F:.]+$/ && $2 == "dev" && ($3 in active) &&
+                $NF ~ /^(REACHABLE|STALE|DELAY|PROBE|PERMANENT)$/ {
+                for (i = 4; i < NF; i++) {
+                    if ($i == "lladdr" && $(i + 1) ~ /^[0-9a-fA-F:]+$/ && ++peers <= 256)
+                        print "PEER", $3, $1, tolower($(i + 1))
+                }
+            }'
+        printf 'END\n'
+    } > "$peer_file"
 }
 
 if [ "$share" = 1 ]; then
     status TETHERING
     : > "$status_file"
-    # Ask Android to keep hardware-offloaded tether traffic on its regular routing path.
-    # The original setting is restored when the sharing session ends.
+    # Keep tethered packets on the routed path. Restore Android's setting on close.
     previous=$(settings get global tether_offload_disabled)
     case "$previous" in
         null|0)
@@ -354,22 +433,32 @@ if [ "$share" = 1 ]; then
             settings put global tether_offload_disabled 1
             ;;
     esac
-    interfaces=$(get_tether_interfaces)
+    interfaces=$(select_interfaces)
     topology=$(network_addresses)
     link_names=$(address_interfaces "$topology")
     applied=$(downstream_addresses "$topology")
-    refresh_forwarding "$applied"
+    refresh_forwarding "" "" "$applied"
+    publish_peers
     session_pid=$$
+    # Ignore an early signal until the child installs its wakeup handler.
+    trap '' USR1
     (
         trap - EXIT
         timer=
+        wakeup=0
         trap 'if [ -n "$timer" ]; then kill "$timer" 2>/dev/null || true; fi; exit 0' HUP INT TERM
+        trap 'wakeup=1; if [ -n "$timer" ]; then kill "$timer" 2>/dev/null || true; fi' USR1
         checks=0
         while :; do
-            sleep 3 &
-            timer=$!
-            wait "$timer" || exit 1
-            timer=
+            if [ "$wakeup" = 0 ]; then
+                sleep 3 &
+                timer=$!
+                if [ "$wakeup" = 1 ]; then kill "$timer" 2>/dev/null || true; fi
+                wait "$timer" 2>/dev/null || [ "$wakeup" = 1 ] || exit 1
+                timer=
+            fi
+            force=$wakeup
+            wakeup=0
             next_topology=$(network_addresses) || continue
             checks=$((checks + 1))
             next_links=$link_names
@@ -379,17 +468,21 @@ if [ "$share" = 1 ]; then
                 next_downstreams=$(downstream_addresses "$next_topology")
                 topology=$next_topology
             fi
-            if [ "$next_links" = "$link_names" ] && [ "$next_downstreams" = "$applied" ] && [ "$checks" -lt 5 ]; then
-                continue
+            if [ "$force" = 1 ] || [ "$next_links" != "$link_names" ] ||
+                [ "$next_downstreams" != "$applied" ] || [ "$checks" -ge 5 ]; then
+                checks=0
+                link_names=$next_links
+                latest=$(select_interfaces)
+                if [ "$latest" != "$interfaces" ] || [ "$next_downstreams" != "$applied" ]; then
+                    old_interfaces=$interfaces
+                    old_applied=$applied
+                    interfaces=$latest
+                    applied=$(downstream_addresses "$topology")
+                    refresh_forwarding "$old_interfaces" "$old_applied" "$applied" ||
+                        { kill -TERM "$session_pid"; exit 1; }
+                fi
             fi
-            checks=0
-            link_names=$next_links
-            latest=$(get_tether_interfaces)
-            if [ "$latest" != "$interfaces" ] || [ "$next_downstreams" != "$applied" ]; then
-                interfaces=$latest
-                applied=$(downstream_addresses "$topology")
-                refresh_forwarding "$applied" || { kill -TERM "$session_pid"; exit 1; }
-            fi
+            publish_peers
         done
     ) </dev/null &
     monitor=$!
@@ -405,4 +498,8 @@ fi
 status RUNNING
 printf 'READY\n'
 # EOF also triggers cleanup if Android kills the app process.
-read -r request || true
+while IFS= read -r request; do
+    if [ "$request" = TOPOLOGY ] && [ -n "$monitor" ]; then
+        kill -USR1 "$monitor" 2>/dev/null || true
+    fi
+done

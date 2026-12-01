@@ -32,7 +32,7 @@ func Start(fd int, stack, gateway, portal, dns string, mtu uint32, additions ...
 		}
 		prefix, err := netip.ParsePrefix(gatewayStr)
 		if err != nil {
-			log.Errorln("TUN:", err)
+			log.Errorln("TUN: %v", err)
 			return nil, err
 		}
 
@@ -70,7 +70,7 @@ func Start(fd int, stack, gateway, portal, dns string, mtu uint32, additions ...
 
 	listener, err := sing_tun.New(options, tunnel.Tunnel, additions...)
 	if err != nil {
-		log.Errorln("TUN:", err)
+		log.Errorln("TUN: %v", err)
 		return nil, err
 	}
 

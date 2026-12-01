@@ -23,6 +23,7 @@ object Bridge {
     external fun nativeStopTun()
     external fun nativeStartRootTun(fd: Int, gateway: String): String?
     external fun nativeStopRootTun()
+    external fun nativeSetSharedDeviceRoutes(routes: String)
     external fun nativeSetHotspotNetworks(addresses: String)
     external fun nativeClearHotspotLog()
     external fun nativeGetHotspotLog(): String

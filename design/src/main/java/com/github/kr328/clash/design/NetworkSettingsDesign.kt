@@ -18,7 +18,7 @@ class NetworkSettingsDesign(
     private val confirmRoot: suspend () -> Boolean,
 ) : Design<NetworkSettingsDesign.Request>(context) {
     enum class Request {
-        StartAccessControlList, CheckRootAccess, ShowRootDiagnostics, ShowHotspotLog, ApplyNetwork, EditRouting, ManageAgent
+        StartAccessControlList, CheckRootAccess, ShowRootDiagnostics, ShowHotspotLog, ManageSharing, ApplyNetwork, EditRouting, ManageAgent
     }
 
     private lateinit var rootAccess: ClickablePreference
@@ -157,6 +157,9 @@ class NetworkSettingsDesign(
                 summary = R.string.hotspot_log_summary,
                 confirmChange = { enabled -> !enabled || (settings.rootTethering && confirmRoot()) },
             )
+            clickable(title = R.string.sharing_devices, summary = R.string.sharing_devices_summary) {
+                clicked { requests.trySend(Request.ManageSharing) }
+            }
             clickable(title = R.string.hotspot_log_view) {
                 clicked { requests.trySend(Request.ShowHotspotLog) }
             }

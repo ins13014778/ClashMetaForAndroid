@@ -30,6 +30,11 @@ class ServiceStore(context: Context) {
         defaultValue = false
     )
 
+    internal var sharedDevicePolicies by store.string(
+        key = "shared_device_policies",
+        defaultValue = "{}"
+    )
+
     var rootTethering by store.boolean(
         key = "root_tethering",
         defaultValue = false

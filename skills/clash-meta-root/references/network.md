@@ -10,6 +10,10 @@
 | `app/src/main/root/open_tun.c` | Root TUN 打开与文件描述符传递 |
 | `service/.../clash/module/NetworkObserveModule.kt` | 接收 Android 网络变化，选择 DNS 和记住当前可用的网络 |
 | `service/src/main/assets/cmfa-root-routing.sh` | 安装和清理策略路由、刷新热点及 USB 接口 |
+| `service/.../root/TetheringWatcher.kt` | Android 16+ 框架事件、接口快照和旧系统回退 |
+| `service/.../root/SharingPeers.kt` · `SharingRuntime.kt` | 校验下游邻居、MAC 绑定、路由热更新和测速会话 |
+| `core/src/main/golang/native/tun/shared_device.go` | 仅给 Root TUN 的已分配设备匹配策略。按 Mihomo 规则模式运行 |
+| `service/.../root/SharingSpeedServer.kt` · `service/src/main/assets/cmfa-sharing-test.html` | 绑定选定设备的临时测速服务、客户端结果 |
 | `service/src/main/assets/cmfa-root-diagnose.sh` | 路由出口、规则命中计数和 TUN 收发 |
 | `core/src/main/golang/native/config/custom_routing.go` | 将自定义规则放在订阅规则之前 |
 | `core/src/main/golang/native/tun/hotspot_log.go` | 热点连接元数据的限长去重记录 |
@@ -28,9 +32,16 @@
 
 1. 检查无 `su`、拒绝 Root、授权超时、TUN 打不开和授权成功。开启三个开关以及 MCP 保存都应遵循相同检查。用 `--probe` 验证 UID 0 和 TUN 能力，检查过程无需建立网卡或改路由。
 2. 对照 `StatusProvider` 的 `rootRouting`、`sharing` 和 `rootFailure`。已保存的设置代表用户选择。只有 `RootTunSession` 完成文件描述符交接、加载内核与规则后才能显示就绪。
-3. 热点接口优先使用 Android 的共享状态，缺失时以 netd 的转发规则辅助识别。入口按下游接口跳转，再执行 DNS 和代理标记。模拟只更换 5G/Wi-Fi 上游地址，确认既有下游规则保持。新增或移除热点及 USB 接口时确认规则和日志前缀同步。
+3. API 36 开始使用 `TetheringManager` 事件。未收到首次事件、旧系统或注册失败时使用 Root 探测。收到空列表后撤销共享规则。运行 `python3 tools/tests/check_sharing_routing.py`，模拟 USB 插拔、地址变化、空列表和退出，验证无关链和接口不改写。
 4. 在连着 5G 时接入一个尚未验证的 Wi-Fi，检查优先使用已验证网络的 DNS。切断两条网络后检查旧 DNS 已清除。验证重新连回网络时新域名可解析。
 5. 在真机分别测手机和热点客户端吞吐。使用同一节点、上游和目标，记录下行、上行、首包延迟、丢包与短时切网恢复。用多次测量的中位数比较。保留原 MTU 与 TCP 全局参数，直到测量能支持调整。
+
+**设备分流与测速**
+
+1. 用 `ip -o addr show` 和 `ip -o neigh show` 的同一轮快照确认接口、地址和 MAC。屏蔽上游、失效邻居、手机自身地址以及存在归属冲突的 IP。设备发流后才会出现在邻居表中，地址变化后等待下一轮刷新。
+2. 在规则模式下分别给两个客户端设置不同策略。验证两个新连接的公网出口和 Mihomo 日志，再换 IP、切换订阅和发 UDP。分配目标不存在或不支持 UDP 时走拒绝策略。已有流由 Mihomo 继续处理。验证手机本机和 VPN 应用规则仍能独立运行。
+3. 测速页只监听指定下游 IPv4 网关和系统分配的端口，并核对所选客户端 IP 及随机地址。会话 3 分钟后结束，接口或客户端变化时也会关闭。公网流量由浏览器直接向 Cloudflare 发送，记录的公网出口属于客户端本次连接。
+4. 小米 15 / Android 17 实测时分别用 Wi-Fi 热点和 USB，记录同一节点、AP 频段、上游、芯片温度和短时切网表现。对照仅局域网和公网两组结果。用当前版本设置跑出基线后，再对比 MTU 或 TUN 栈变化。
 
 **修改约束**
 

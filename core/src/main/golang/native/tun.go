@@ -123,7 +123,7 @@ func startRootTun(fd C.int, gateway C.c_string) *C.char {
 	}
 
 	listener, err := tun.Start(int(fd), "mips", C.GoString(gateway), "", "0.0.0.0", 1500,
-		inbound.WithInName("DEFAULT-TUN"), tun.RecordHotspotDestination)
+		inbound.WithInName("DEFAULT-TUN"), tun.MarkSharedDevice, tun.RecordHotspotDestination)
 	if err != nil {
 		return C.CString(err.Error())
 	}
@@ -141,6 +141,11 @@ func stopRootTun() {
 		_ = rootTun.Close()
 		rootTun = nil
 	}
+}
+
+//export setSharedDeviceRoutes
+func setSharedDeviceRoutes(routes C.c_string) {
+	tun.SetSharedDeviceRoutes(C.GoString(routes))
 }
 
 //export setHotspotNetworks

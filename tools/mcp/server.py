@@ -204,5 +204,35 @@ def hotspot_log() -> dict:
     return request("hotspot_log")
 
 
+@mcp.tool()
+def sharing_status() -> dict:
+    """List routed hotspot/USB interfaces, observed devices, saved policies, and available targets."""
+    return request("sharing_status")
+
+
+@mcp.tool()
+def sharing_set_device(mac: str, target: str | None) -> dict:
+    """Set a device's policy for new Rule-mode connections. Pass null to follow the profile."""
+    return request("sharing_set_device", mac=mac, target=target)
+
+
+@mcp.tool()
+def sharing_test_start(mac: str, internet: bool = False) -> dict:
+    """Start a temporary speed test for one IPv4 device. Open the returned URL on that device."""
+    return request("sharing_test_start", mac=mac, internet=internet)
+
+
+@mcp.tool()
+def sharing_test_status() -> dict | None:
+    """Read the current speed test and any measurements reported by the selected device."""
+    return request("sharing_test_status")
+
+
+@mcp.tool()
+def sharing_test_stop() -> dict:
+    """Close the temporary speed-test listener."""
+    return request("sharing_test_stop")
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
