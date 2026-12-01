@@ -5,10 +5,10 @@ import os
 import re
 import urllib.error
 import urllib.request
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal
 
 from mcp.server.fastmcp import FastMCP
-from typing_extensions import NotRequired
+from typing_extensions import NotRequired, TypedDict
 
 mcp = FastMCP(
     "clash-meta-root",
