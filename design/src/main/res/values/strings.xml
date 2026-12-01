@@ -382,4 +382,14 @@
     <string name="root_diagnostics_mode">Mihomo mode %1$s</string>
     <string name="root_diagnostics_values">TUN %1$s\nMarked route %2$s\nLocal rule hits %3$s\nTether interfaces %4$s\nTether packets sent to TUN %5$s\nPackets into Mihomo %6$s\nPackets from Mihomo %7$s</string>
     <string name="root_diagnostics_unavailable">Root diagnostics unavailable. Start Root proxy or tether sharing and verify root access.</string>
+    <string name="github_update">GitHub updates</string>
+    <string name="github_update_current">You are using the latest version.</string>
+    <string name="github_update_failed">Could not check for GitHub updates.</string>
+    <string name="github_update_no_asset">GitHub does not have a compatible APK for this release.</string>
+    <string name="github_update_available">Version %1$s is available.</string>
+    <string name="github_update_download">Download APK</string>
+    <string name="hotspot_log_record">Record hotspot destinations</string>
+    <string name="hotspot_log_summary">Keep up to 128 recent connections in memory while sharing. Records client IP, destination domain or IP, port, and protocol.</string>
+    <string name="hotspot_log_view">Hotspot connection log</string>
+    <string name="hotspot_log_empty">No hotspot connections recorded yet.</string>
 </resources>

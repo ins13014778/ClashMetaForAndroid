@@ -76,6 +76,8 @@ class ClashManager(private val context: Context) : IClashManager,
         return Clash.updateProvider(type, name).await()
     }
 
+    override fun queryHotspotLog(): String = Clash.queryHotspotLog()
+
     override fun setLogObserver(observer: ILogObserver?) {
         synchronized(this) {
             logReceiver?.apply {

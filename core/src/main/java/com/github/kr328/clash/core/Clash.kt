@@ -94,6 +94,12 @@ object Clash {
 
     fun startRootTun(fd: Int, gateway: String): String? = Bridge.nativeStartRootTun(fd, gateway)
 
+    fun setHotspotNetworks(addresses: String) = Bridge.nativeSetHotspotNetworks(addresses)
+
+    fun clearHotspotLog() = Bridge.nativeClearHotspotLog()
+
+    fun queryHotspotLog(): String = Bridge.nativeGetHotspotLog()
+
     fun stopRootTun() {
         Bridge.nativeStopRootTun()
     }

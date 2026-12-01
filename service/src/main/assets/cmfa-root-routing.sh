@@ -14,6 +14,7 @@ shift 9
 dns4=$1
 dns6=$2
 status_file=$3
+prefix_file="${status_file}.prefixes"
 
 mark_value=0x10000000
 mark="$mark_value/$mark_value"
@@ -98,6 +99,9 @@ cleanup() {
     fi
     if [ "$routing_started" = 1 ]; then
         : > "$status_file" || true
+        if [ -f "$prefix_file" ]; then
+            : > "$prefix_file" || true
+        fi
     fi
     if [ -n "$offload_previous" ] && [ "$(settings get global tether_offload_disabled)" = 1 ]; then
         if [ "$offload_previous" = null ]; then
@@ -234,7 +238,10 @@ get_tether_interfaces() {
     esac
     {
         printf '%s\n' "$dump"
-        iptables -w 2 -S tetherctrl_FORWARD 2>/dev/null || true
+        case "$dump" in
+            *' - TetheredState'*) ;;
+            *) iptables -w 2 -S tetherctrl_FORWARD 2>/dev/null || true ;;
+        esac
     } | awk '
         $2 == "-" && $3 == "TetheredState" && $1 ~ /^[A-Za-z0-9_.:-]+$/ { print $1 }
         $1 == "-A" && $2 == "tetherctrl_FORWARD" && $3 == "-i" &&
@@ -243,15 +250,14 @@ get_tether_interfaces() {
     ' | sort -u
 }
 
-downstream_addresses() {
-    # Only DNS sent to an address assigned to this downstream is redirected locally.
+downstream_prefixes() {
     ip -o "-$1" addr show dev "$2" 2>/dev/null | awk '$3 == "inet" || $3 == "inet6" {
-        split($4, address, "/")
-        if (address[1] ~ /^[0-9a-fA-F:.]+$/) print address[1]
+        if ($4 ~ /^[0-9a-fA-F:.]+\/[0-9]+$/) print $4
     }'
 }
 
 refresh_forwarding() {
+    prefixes=
     for family in 4 6; do
         firewall=iptables
         dns=$dns4
@@ -278,7 +284,9 @@ refresh_forwarding() {
             run ip "-$family" rule add pref 1100 iif "$downstream" lookup "$tether_table" || return
             ipt -A "$forward" -i "$downstream" -o "$tun" -j ACCEPT || return
             ipt -A "$forward" -i "$tun" -o "$downstream" -j ACCEPT || return
-            addresses=$(downstream_addresses "$family" "$downstream")
+            subnet=$(downstream_prefixes "$family" "$downstream")
+            prefixes="$prefixes $subnet"
+            addresses=$(printf '%s\n' "$subnet" | cut -d/ -f1)
             for protocol in udp tcp; do
                 ipt -t mangle -A "$preroute" -i "$downstream" -p "$protocol" --dport 53 \
                     -j MARK --set-xmark "$mark" || return
@@ -299,6 +307,9 @@ refresh_forwarding() {
         done
     done
     printf '%s\n' "$interfaces" > "$status_file"
+    if [ -f "$prefix_file" ]; then
+        printf '%s\n' "$prefixes" > "$prefix_file"
+    fi
 }
 
 if [ "$share" = 1 ]; then
@@ -319,9 +330,18 @@ if [ "$share" = 1 ]; then
     (
         trap - EXIT
         trap 'exit 0' HUP INT TERM
+        topology=$(ip -o addr show 2>/dev/null | awk '{print $2, $3, $4}')
+        checks=0
         while sleep 3; do
+            next_topology=$(ip -o addr show 2>/dev/null | awk '{print $2, $3, $4}')
+            checks=$((checks + 1))
+            if [ "$next_topology" = "$topology" ] && [ "$checks" -lt 5 ]; then
+                continue
+            fi
+            checks=0
             latest=$(get_tether_interfaces)
-            if [ "$latest" != "$interfaces" ]; then
+            if [ "$latest" != "$interfaces" ] || [ "$next_topology" != "$topology" ]; then
+                topology=$next_topology
                 interfaces=$latest
                 refresh_forwarding || { kill -TERM "$session_pid"; exit 1; }
             fi

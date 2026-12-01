@@ -35,6 +35,7 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
                         NetworkSettingsDesign.Request.StartAccessControlList ->
                             startActivity(AccessControlActivity::class.intent)
                         NetworkSettingsDesign.Request.ShowRootDiagnostics -> showRootDiagnostics()
+                        NetworkSettingsDesign.Request.ShowHotspotLog -> showHotspotLog()
                     }
                 }
             }
@@ -54,6 +55,16 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
         MaterialAlertDialogBuilder(this)
             .setTitle(DesignR.string.root_diagnostics)
             .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private suspend fun showHotspotLog() {
+        val entries = withClash { queryHotspotLog() }
+        if (isFinishing) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(DesignR.string.hotspot_log_view)
+            .setMessage(entries.ifBlank { getString(DesignR.string.hotspot_log_empty) })
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }

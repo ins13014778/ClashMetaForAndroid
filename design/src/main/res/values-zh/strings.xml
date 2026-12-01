@@ -291,4 +291,14 @@
     <string name="root_diagnostics_mode">Mihomo 模式 %1$s</string>
     <string name="root_diagnostics_values">TUN 接口 %1$s\n带标记流量的出口 %2$s\n本机规则命中 %3$s\n共享接口 %4$s\n热点送入 TUN 的包数 %5$s\n送入 Mihomo 的包数 %6$s\nMihomo 返回的包数 %7$s</string>
     <string name="root_diagnostics_unavailable">无法读取 Root 诊断。请确认已启动 Root 代理或共享，并已授权。</string>
+    <string name="github_update">检查 GitHub 更新</string>
+    <string name="github_update_current">当前已是最新版本。</string>
+    <string name="github_update_failed">无法检查 GitHub 更新。</string>
+    <string name="github_update_no_asset">GitHub 上的这个版本没有兼容的 APK。</string>
+    <string name="github_update_available">发现新版本 %1$s。</string>
+    <string name="github_update_download">下载 APK</string>
+    <string name="hotspot_log_record">记录热点访问</string>
+    <string name="hotspot_log_summary">共享期间在本机内存保留最近 128 条连接，记录客户端 IP、目标域名或 IP、端口和协议。</string>
+    <string name="hotspot_log_view">热点连接日志</string>
+    <string name="hotspot_log_empty">暂时没有热点连接记录。</string>
 </resources>

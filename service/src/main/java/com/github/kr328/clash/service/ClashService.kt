@@ -93,7 +93,7 @@ class ClashService : BaseService() {
             reason = e.message
         } finally {
             withContext(NonCancellable) {
-                rootStopped?.cancel()
+                rootStopped?.cancelAndJoin()
                 root?.close()
                 stopSelf()
             }

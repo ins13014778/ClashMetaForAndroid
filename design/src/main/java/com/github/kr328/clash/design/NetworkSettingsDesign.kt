@@ -22,7 +22,7 @@ class NetworkSettingsDesign(
     running: Boolean,
 ) : Design<NetworkSettingsDesign.Request>(context) {
     enum class Request {
-        StartAccessControlList, ShowRootDiagnostics
+        StartAccessControlList, ShowRootDiagnostics, ShowHotspotLog
     }
 
     private val binding = DesignSettingsCommonBinding
@@ -139,6 +139,17 @@ class NetworkSettingsDesign(
                 summary = R.string.root_tethering_summary,
             )
 
+            val hotspotLog = switch(
+                value = srvStore::rootHotspotLog,
+                title = R.string.hotspot_log_record,
+                summary = R.string.hotspot_log_summary,
+            )
+            if (running && srvStore.rootTethering && srvStore.rootHotspotLog) {
+                clickable(title = R.string.hotspot_log_view) {
+                    clicked { requests.trySend(Request.ShowHotspotLog) }
+                }
+            }
+
             if (running && (srvStore.rootMode || srvStore.rootTethering)) {
                 clickable(title = R.string.root_diagnostics) {
                     clicked { requests.trySend(Request.ShowRootDiagnostics) }
@@ -153,9 +164,11 @@ class NetworkSettingsDesign(
                 ipv6.enabled = !running && (rootEnabled || vpnEnabled)
                 rootMode.enabled = !running
                 rootTethering.enabled = !running && (rootEnabled || vpnEnabled)
+                hotspotLog.enabled = rootTethering.enabled && srvStore.rootTethering
             }
             vpn.listener = updateAvailability
             rootMode.listener = updateAvailability
+            rootTethering.listener = updateAvailability
             updateAvailability.onChanged()
         }
 

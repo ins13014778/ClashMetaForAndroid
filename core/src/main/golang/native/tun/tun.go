@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"strings"
 
+	"github.com/metacubex/mihomo/adapter/inbound"
 	C "github.com/metacubex/mihomo/constant"
 	LC "github.com/metacubex/mihomo/listener/config"
 	"github.com/metacubex/mihomo/listener/sing_tun"
@@ -14,7 +15,7 @@ import (
 	"github.com/metacubex/mihomo/tunnel"
 )
 
-func Start(fd int, stack, gateway, portal, dns string, mtu uint32) (io.Closer, error) {
+func Start(fd int, stack, gateway, portal, dns string, mtu uint32, additions ...inbound.Addition) (io.Closer, error) {
 	log.Debugln("TUN: fd = %d, stack = %s, gateway = %s, portal = %s, dns = %s", fd, stack, gateway, portal, dns)
 
 	tunStack, ok := C.StackTypeMapping[strings.ToLower(stack)]
@@ -67,7 +68,7 @@ func Start(fd int, stack, gateway, portal, dns string, mtu uint32) (io.Closer, e
 	tunOptions, _ := json.Marshal(options)
 	log.Debugln(string(tunOptions))
 
-	listener, err := sing_tun.New(options, tunnel.Tunnel)
+	listener, err := sing_tun.New(options, tunnel.Tunnel, additions...)
 	if err != nil {
 		log.Errorln("TUN:", err)
 		return nil, err

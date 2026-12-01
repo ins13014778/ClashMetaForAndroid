@@ -12,6 +12,7 @@ import androidx.annotation.StringRes
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.R
+import com.github.kr328.clash.service.store.ServiceStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -25,6 +26,7 @@ internal class RootTunSession private constructor(
     private val context: Context,
     private val shell: java.lang.Process,
     private val errorLog: File,
+    private val hotspotPrefixes: File?,
 ) {
     private enum class Stage(@StringRes val title: Int) {
         ROOT_AUTH(R.string.root_stage_auth),
@@ -42,7 +44,19 @@ internal class RootTunSession private constructor(
     private val signals = mutableSetOf<String>()
 
     suspend fun awaitStopped(): String {
-        waitForExit()
+        val prefixes = hotspotPrefixes
+        var lastModified = -1L
+        while (isRunning()) {
+            if (prefixes != null) {
+                val modified = prefixes.lastModified()
+                if (modified != lastModified) {
+                    val addresses = runCatching { prefixes.readText() }.getOrDefault("")
+                    Clash.setHotspotNetworks(addresses)
+                    lastModified = modified
+                }
+            }
+            delay(if (prefixes == null) 250 else 750)
+        }
         return failure().message.orEmpty()
     }
 
@@ -57,6 +71,7 @@ internal class RootTunSession private constructor(
                 }
             } finally {
                 Clash.stopRootTun()
+                Clash.clearHotspotLog()
                 runCatching { shell.inputStream.close() }
                 runCatching { shell.errorStream.close() }
             }
@@ -149,6 +164,14 @@ internal class RootTunSession private constructor(
             }
             val log = File(dir, "routing.log").apply { writeText("") }
             val downstreams = File(dir, "downstreams").apply { writeText("") }
+            val prefixesFile = File(dir, "downstreams.prefixes")
+            val hotspotPrefixes = if (shareTethering && ServiceStore(context).rootHotspotLog) {
+                prefixesFile.apply { writeText("") }
+            } else {
+                prefixesFile.delete()
+                null
+            }
+            Clash.clearHotspotLog()
             val uid = Process.myUid()
             val socketName = "cmfa-tun-${UUID.randomUUID()}"
             return LocalServerSocket(socketName).use { server ->
@@ -163,7 +186,7 @@ internal class RootTunSession private constructor(
                 } catch (e: IOException) {
                     throw IOException(context.getString(R.string.root_permission_required), e)
                 }
-                val session = RootTunSession(context, shell, log)
+                val session = RootTunSession(context, shell, log, hotspotPrefixes)
                 try {
                     session.receiveTun(server).use { tun ->
                         session.expect("TUN")

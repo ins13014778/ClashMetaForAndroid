@@ -109,7 +109,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
             reason = e.message
         } finally {
             withContext(NonCancellable) {
-                rootStopped?.cancel()
+                rootStopped?.cancelAndJoin()
                 root?.close()
                 TunModule.requestStop()
                 tun.close()

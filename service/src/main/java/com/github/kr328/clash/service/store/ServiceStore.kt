@@ -20,6 +20,11 @@ class ServiceStore(context: Context) {
         to = { it?.toString() ?: "" }
     )
 
+    var rootHotspotLog by store.boolean(
+        key = "root_hotspot_log",
+        defaultValue = false
+    )
+
     var rootMode by store.boolean(
         key = "root_mode",
         defaultValue = false

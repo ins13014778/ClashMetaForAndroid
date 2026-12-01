@@ -9,6 +9,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/metacubex/mihomo/adapter/inbound"
 	"golang.org/x/sync/semaphore"
 
 	"cfa/native/app"
@@ -121,7 +122,8 @@ func startRootTun(fd C.int, gateway C.c_string) *C.char {
 		rootTun = nil
 	}
 
-	listener, err := tun.Start(int(fd), "mips", C.GoString(gateway), "", "0.0.0.0", 1500)
+	listener, err := tun.Start(int(fd), "mips", C.GoString(gateway), "", "0.0.0.0", 1500,
+		inbound.WithInName("DEFAULT-TUN"), tun.RecordHotspotDestination)
 	if err != nil {
 		return C.CString(err.Error())
 	}
@@ -139,4 +141,19 @@ func stopRootTun() {
 		_ = rootTun.Close()
 		rootTun = nil
 	}
+}
+
+//export setHotspotNetworks
+func setHotspotNetworks(addresses C.c_string) {
+	tun.SetHotspotNetworks(C.GoString(addresses))
+}
+
+//export clearHotspotLog
+func clearHotspotLog() {
+	tun.ClearHotspotLog()
+}
+
+//export getHotspotLog
+func getHotspotLog() *C.char {
+	return C.CString(tun.HotspotLog())
 }

@@ -148,6 +148,24 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeStopRootTun(JNIEnv *env, jo
     stopRootTun();
 }
 
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeSetHotspotNetworks(JNIEnv *env, jobject thiz,
+                                                                       jstring addresses) {
+    scoped_string value = get_string(addresses);
+    setHotspotNetworks(value);
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeClearHotspotLog(JNIEnv *env, jobject thiz) {
+    clearHotspotLog();
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeGetHotspotLog(JNIEnv *env, jobject thiz) {
+    scoped_string entries = getHotspotLog();
+    return new_string(entries);
+}
+
 JNIEXPORT jstring JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeStartHttp(JNIEnv *env, jobject thiz,
                                                                jstring listen_at) {
