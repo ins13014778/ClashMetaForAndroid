@@ -5,24 +5,19 @@ import android.os.Build
 import android.view.View
 import com.github.kr328.clash.design.databinding.DesignSettingsCommonBinding
 import com.github.kr328.clash.design.preference.*
-import com.github.kr328.clash.design.store.UiStore
-import com.github.kr328.clash.design.ui.ToastDuration
+import com.github.kr328.clash.design.model.NetworkSettings
 import com.github.kr328.clash.design.util.applyFrom
 import com.github.kr328.clash.design.util.bindAppBarElevation
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.root
 import com.github.kr328.clash.service.model.AccessControlMode
-import com.github.kr328.clash.service.store.ServiceStore
-import kotlinx.coroutines.launch
 
 class NetworkSettingsDesign(
     context: Context,
-    uiStore: UiStore,
-    srvStore: ServiceStore,
-    running: Boolean,
+    private val settings: NetworkSettings,
 ) : Design<NetworkSettingsDesign.Request>(context) {
     enum class Request {
-        StartAccessControlList, ShowRootDiagnostics, ShowHotspotLog
+        StartAccessControlList, ShowRootDiagnostics, ShowHotspotLog, ApplyNetwork, EditRouting, ManageAgent
     }
 
     private val binding = DesignSettingsCommonBinding
@@ -39,10 +34,8 @@ class NetworkSettingsDesign(
         binding.scrollRoot.bindAppBarElevation(binding.activityBarLayout)
 
         val screen = preferenceScreen(context) {
-            val vpnDependencies: MutableList<Preference> = mutableListOf()
-
             val vpn = switch(
-                value = uiStore::enableVpn,
+                value = settings::enableVpn,
                 icon = R.drawable.ic_baseline_vpn_lock,
                 title = R.string.route_system_traffic,
                 summary = R.string.routing_via_vpn_service,
@@ -51,44 +44,39 @@ class NetworkSettingsDesign(
             category(R.string.vpn_service_options)
 
             switch(
-                value = srvStore::bypassPrivateNetwork,
+                value = settings::bypassPrivateNetwork,
                 title = R.string.bypass_private_network,
                 summary = R.string.bypass_private_network_summary,
-                configure = vpnDependencies::add,
             )
 
             switch(
-                value = srvStore::dnsHijacking,
+                value = settings::dnsHijacking,
                 title = R.string.dns_hijacking,
                 summary = R.string.dns_hijacking_summary,
-                configure = vpnDependencies::add,
             )
 
             switch(
-                value = srvStore::allowBypass,
+                value = settings::allowBypass,
                 title = R.string.allow_bypass,
                 summary = R.string.allow_bypass_summary,
-                configure = vpnDependencies::add,
             )
 
-            val ipv6 = switch(
-                value = srvStore::allowIpv6,
+            switch(
+                value = settings::allowIpv6,
                 title = R.string.allow_ipv6,
                 summary = R.string.allow_ipv6_summary,
-                configure = vpnDependencies::add,
             )
 
             if (Build.VERSION.SDK_INT >= 29) {
                 switch(
-                    value = srvStore::systemProxy,
+                    value = settings::systemProxy,
                     title = R.string.system_proxy,
                     summary = R.string.system_proxy_summary,
-                    configure = vpnDependencies::add,
                 )
             }
 
             selectableList(
-                value = srvStore::tunStackMode,
+                value = settings::tunStackMode,
                 values = arrayOf(
                     "system",
                     "gvisor",
@@ -102,11 +90,10 @@ class NetworkSettingsDesign(
                     R.string.tun_stack_mips
                 ),
                 title = R.string.tun_stack_mode,
-                configure = vpnDependencies::add,
             )
 
             selectableList(
-                value = srvStore::accessControlMode,
+                value = settings::accessControlMode,
                 values = AccessControlMode.values(),
                 valuesText = arrayOf(
                     R.string.allow_all_apps,
@@ -114,7 +101,6 @@ class NetworkSettingsDesign(
                     R.string.deny_selected_apps
                 ),
                 title = R.string.access_control_mode,
-                configure = vpnDependencies::add,
             )
 
             clickable(
@@ -129,42 +115,43 @@ class NetworkSettingsDesign(
             category(R.string.root_options)
 
             val rootMode = switch(
-                value = srvStore::rootMode,
+                value = settings::rootMode,
                 title = R.string.root_mode,
                 summary = R.string.root_mode_summary,
             )
             val rootTethering = switch(
-                value = srvStore::rootTethering,
+                value = settings::rootTethering,
                 title = R.string.root_tethering,
                 summary = R.string.root_tethering_summary,
             )
 
             val hotspotLog = switch(
-                value = srvStore::rootHotspotLog,
+                value = settings::rootHotspotLog,
                 title = R.string.hotspot_log_record,
                 summary = R.string.hotspot_log_summary,
             )
-            if (running && srvStore.rootTethering && srvStore.rootHotspotLog) {
-                clickable(title = R.string.hotspot_log_view) {
-                    clicked { requests.trySend(Request.ShowHotspotLog) }
-                }
+            clickable(title = R.string.hotspot_log_view) {
+                clicked { requests.trySend(Request.ShowHotspotLog) }
+            }
+            clickable(title = R.string.root_diagnostics) {
+                clicked { requests.trySend(Request.ShowRootDiagnostics) }
             }
 
-            if (running && (srvStore.rootMode || srvStore.rootTethering)) {
-                clickable(title = R.string.root_diagnostics) {
-                    clicked { requests.trySend(Request.ShowRootDiagnostics) }
-                }
+            clickable(title = R.string.network_apply, summary = R.string.network_apply_summary) {
+                clicked { requests.trySend(Request.ApplyNetwork) }
+            }
+            clickable(title = R.string.custom_routing) {
+                clicked { requests.trySend(Request.EditRouting) }
+            }
+            clickable(title = R.string.agent_control) {
+                clicked { requests.trySend(Request.ManageAgent) }
             }
 
             val updateAvailability = OnChangedListener {
-                val rootEnabled = srvStore.rootMode
-                val vpnEnabled = uiStore.enableVpn && !rootEnabled
-                vpn.enabled = !running && !rootEnabled
-                vpnDependencies.forEach { it.enabled = !running && vpnEnabled }
-                ipv6.enabled = !running && (rootEnabled || vpnEnabled)
-                rootMode.enabled = !running
-                rootTethering.enabled = !running && (rootEnabled || vpnEnabled)
-                hotspotLog.enabled = rootTethering.enabled && srvStore.rootTethering
+                val rootEnabled = settings.rootMode
+                val vpnEnabled = settings.enableVpn && !rootEnabled
+                rootTethering.enabled = settings.rootTethering || rootEnabled || vpnEnabled
+                hotspotLog.enabled = rootTethering.enabled && settings.rootTethering
             }
             vpn.listener = updateAvailability
             rootMode.listener = updateAvailability
@@ -173,11 +160,5 @@ class NetworkSettingsDesign(
         }
 
         binding.content.addView(screen.root)
-
-        if (running) {
-            launch {
-                showToast(R.string.options_unavailable, ToastDuration.Indefinite)
-            }
-        }
     }
 }

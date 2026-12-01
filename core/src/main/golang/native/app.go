@@ -9,6 +9,7 @@ import (
 
 	"cfa/native/app"
 
+	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/log"
 )
 
@@ -48,12 +49,20 @@ func notifyTimeZoneChanged(name C.c_string, offset C.int) {
 	app.NotifyTimeZoneChanged(C.GoString(name), int(offset))
 }
 
-
 //export queryConfiguration
 func queryConfiguration() *C.char {
-	response := &struct{}{}
+	ports := listener.GetPorts()
+	response := struct {
+		HTTP        int    `json:"httpPort"`
+		SOCKS       int    `json:"socksPort"`
+		Mixed       int    `json:"mixedPort"`
+		Redir       int    `json:"redirectPort"`
+		TProxy      int    `json:"tproxyPort"`
+		AllowLan    bool   `json:"allowLan"`
+		BindAddress string `json:"bindAddress"`
+	}{ports.Port, ports.SocksPort, ports.MixedPort, ports.RedirPort, ports.TProxyPort, listener.AllowLan(), listener.BindAddress()}
 
-	return marshalJson(&response)
+	return marshalJson(response)
 }
 
 func init() {

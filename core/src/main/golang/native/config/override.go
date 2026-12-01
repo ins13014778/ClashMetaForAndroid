@@ -1,8 +1,8 @@
 package config
 
 import (
-	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/metacubex/mihomo/constant"
 )
@@ -26,16 +26,10 @@ func overridePersistPath() string {
 func ReadOverride(slot OverrideSlot) string {
 	switch slot {
 	case OverrideSlotPersist:
-		file, err := os.OpenFile(overridePersistPath(), os.O_RDONLY, 0600)
+		buf, err := os.ReadFile(overridePersistPath())
 		if err != nil {
 			return defaultPersistOverride
 		}
-
-		buf, err := io.ReadAll(file)
-		if err != nil {
-			return defaultPersistOverride
-		}
-
 		return string(buf)
 	case OverrideSlotSession:
 		return sessionOverride
@@ -47,12 +41,17 @@ func ReadOverride(slot OverrideSlot) string {
 func WriteOverride(slot OverrideSlot, content string) {
 	switch slot {
 	case OverrideSlotPersist:
-		file, err := os.OpenFile(overridePersistPath(), os.O_WRONLY|os.O_TRUNC|os.O_CREATE, 0600)
+		path := overridePersistPath()
+		file, err := os.CreateTemp(filepath.Dir(path), ".override-*")
 		if err != nil {
 			return
 		}
-
-		_, err = file.Write([]byte(content))
+		defer os.Remove(file.Name())
+		_, writeErr := file.WriteString(content)
+		closeErr := file.Close()
+		if writeErr == nil && closeErr == nil {
+			_ = os.Rename(file.Name(), path)
+		}
 	case OverrideSlotSession:
 		sessionOverride = content
 	}

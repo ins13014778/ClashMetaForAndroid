@@ -64,6 +64,10 @@ class ClashService : BaseService() {
                 } ?: return@clashRuntime
                 rootStopped = async(Dispatchers.IO) { session.awaitStopped() }
             }
+            config.ready.await()
+            StatusProvider.tetheringReady = root != null && store.rootTethering
+            StatusProvider.runtimeReady = true
+
             while (isActive) {
                 val quit = select<Boolean> {
                     rootStopped?.onAwait {
@@ -125,11 +129,10 @@ class ClashService : BaseService() {
     }
 
     override fun onDestroy() {
-        StatusProvider.serviceRunning = false
-
-        sendClashStopped(reason)
-
         cancelAndJoinBlocking()
+
+        StatusProvider.serviceRunning = false
+        sendClashStopped(reason)
 
         Log.i("ClashService destroyed: ${reason ?: "successfully"}")
 

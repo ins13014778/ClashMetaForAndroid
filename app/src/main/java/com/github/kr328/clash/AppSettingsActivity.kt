@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import com.github.kr328.clash.common.util.componentName
 import com.github.kr328.clash.design.AppSettingsDesign
 import com.github.kr328.clash.design.model.Behavior
+import com.github.kr328.clash.design.ui.ToastDuration
+import kotlinx.coroutines.CancellationException
 import com.github.kr328.clash.design.store.UiStore.Companion.mainActivityAlias
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.ApplicationObserver
@@ -16,9 +18,8 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
         val design = AppSettingsDesign(
             this,
             uiStore,
-            ServiceStore(this),
+            ServiceStore(this).dynamicNotification,
             this,
-            clashRunning,
             ::onHideIconChange,
         )
 
@@ -26,16 +27,22 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
 
         while (isActive) {
             select<Unit> {
-                events.onReceive {
-                    when (it) {
-                        Event.ClashStart, Event.ClashStop, Event.ServiceRecreated ->
-                            recreate()
-                        else -> Unit
-                    }
-                }
-                design.requests.onReceive {
-                    ApplicationObserver.createdActivities.forEach {
-                        it.recreate()
+                events.onReceive {}
+                design.requests.onReceive { request ->
+                    when (request) {
+                        AppSettingsDesign.Request.ReCreateAllActivities -> ApplicationObserver.createdActivities.forEach {
+                            it.recreate()
+                        }
+                        AppSettingsDesign.Request.ApplyNotification -> {
+                            val enabled = design.showTraffic()
+                            try {
+                                NetworkChanges.change(applicationContext) { it.copy(dynamicNotification = enabled) }.await()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                design.showToast(e.localizedMessage ?: "Could not apply notification settings", ToastDuration.Long)
+                            }
+                        }
                     }
                 }
             }

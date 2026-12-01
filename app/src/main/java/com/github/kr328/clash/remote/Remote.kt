@@ -2,6 +2,7 @@ package com.github.kr328.clash.remote
 
 import android.content.Context
 import android.content.Intent
+import com.github.kr328.clash.AgentControl
 import com.github.kr328.clash.ApkBrokenActivity
 import com.github.kr328.clash.AppCrashedActivity
 import com.github.kr328.clash.common.Global
@@ -38,6 +39,7 @@ object Remote {
             }
             else {
                 Log.d("App becomes invisible")
+                AgentControl.stop()
                 service.unbind()
                 broadcasts.unregister()
             }

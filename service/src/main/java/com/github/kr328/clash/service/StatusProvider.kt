@@ -10,6 +10,13 @@ import com.github.kr328.clash.common.Global
 class StatusProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         return when (method) {
+            METHOD_RUNTIME_STATE -> Bundle().apply {
+                putBoolean("running", serviceRunning)
+                putBoolean("ready", runtimeReady)
+                putBoolean("sharing", tetheringReady)
+                putLong("configRevision", configRevision.get())
+                putBoolean("configSucceeded", configSucceeded)
+            }
             METHOD_CURRENT_PROFILE -> {
                 return if (serviceRunning)
                     Bundle().apply {
@@ -60,12 +67,22 @@ class StatusProvider : ContentProvider() {
     companion object {
         const val METHOD_CURRENT_PROFILE = "currentProfile"
 
+        const val METHOD_RUNTIME_STATE = "runtimeState"
+
+        val configRevision = java.util.concurrent.atomic.AtomicLong()
+        @Volatile var configSucceeded = false
+
+        @Volatile var runtimeReady = false
+        @Volatile var tetheringReady = false
+
         private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
 
-        var serviceRunning: Boolean = false
+        @Volatile var serviceRunning: Boolean = false
             set(value) {
                 field = value
 
+                runtimeReady = false
+                tetheringReady = false
                 shouldStartClashOnBoot = value
             }
         var shouldStartClashOnBoot: Boolean

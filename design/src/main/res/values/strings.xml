@@ -392,4 +392,26 @@
     <string name="hotspot_log_summary">Keep up to 128 recent connections in memory while sharing. Records client IP, destination domain or IP, port, and protocol.</string>
     <string name="hotspot_log_view">Hotspot connection log</string>
     <string name="hotspot_log_empty">No hotspot connections recorded yet.</string>
+    <string name="network_apply">Apply changes</string>
+    <string name="network_apply_summary">If Clash is running, applying changes briefly reconnects the tunnel.</string>
+    <string name="network_reconnected">Settings saved and Clash reconnected</string>
+    <string name="network_saved">Settings saved</string>
+    <string name="network_apply_failed">Could not apply network settings</string>
+    <string name="network_apply_stale">Settings changed elsewhere. Reopen this page and try again.</string>
+    <string name="custom_routing">App and domain routing</string>
+    <string name="custom_routing_description">Custom rules run top to bottom before profile rules in Rule mode.</string>
+    <string name="custom_routing_add">Add rule</string>
+    <string name="custom_routing_move_up">Move up</string>
+    <string name="custom_routing_delete">Delete rule</string>
+    <string name="custom_routing_start_first">Start Clash to choose a target from the active profile.</string>
+    <string name="custom_routing_target">Node or proxy group</string>
+    <string name="custom_route_app">Android app</string>
+    <string name="custom_route_domain">Exact domain</string>
+    <string name="custom_route_suffix">Domain suffix</string>
+    <string name="custom_routing_app_vpn">App routing uses Android VPN mode on Android 10 or later.</string>
+    <string name="agent_control">MCP agent access</string>
+    <string name="agent_control_enable">Enable and generate token</string>
+    <string name="agent_control_disable">Disable access</string>
+    <string name="agent_control_stopped">Enable loopback access for an MCP client connected through ADB.</string>
+    <string name="agent_token_copy">Copy token</string>
 </resources>

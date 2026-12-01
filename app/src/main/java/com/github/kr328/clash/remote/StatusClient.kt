@@ -15,6 +15,13 @@ class StatusClient(private val context: Context) {
                 .build()
         }
 
+    data class RuntimeState(val running: Boolean, val ready: Boolean, val sharing: Boolean, val configRevision: Long, val configSucceeded: Boolean)
+
+    fun runtimeState(): RuntimeState {
+        val state = checkNotNull(context.contentResolver.call(uri, StatusProvider.METHOD_RUNTIME_STATE, null, null))
+        return RuntimeState(state.getBoolean("running"), state.getBoolean("ready"), state.getBoolean("sharing"), state.getLong("configRevision"), state.getBoolean("configSucceeded"))
+    }
+
     fun currentProfile(): String? {
         return try {
             val result = context.contentResolver.call(

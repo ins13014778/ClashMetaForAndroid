@@ -6,7 +6,15 @@ import com.github.kr328.clash.core.util.Parcelizer
 import kotlinx.serialization.Serializable
 
 @Serializable
-class UiConfiguration : Parcelable {
+data class UiConfiguration(
+    val httpPort: Int = 0,
+    val socksPort: Int = 0,
+    val mixedPort: Int = 0,
+    val redirectPort: Int = 0,
+    val tproxyPort: Int = 0,
+    val allowLan: Boolean = false,
+    val bindAddress: String = "",
+) : Parcelable {
     override fun writeToParcel(parcel: Parcel, flags: Int) {
         Parcelizer.encodeToParcel(serializer(), parcel, this)
     }

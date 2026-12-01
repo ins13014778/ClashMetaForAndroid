@@ -11,19 +11,19 @@ import com.github.kr328.clash.design.util.applyFrom
 import com.github.kr328.clash.design.util.bindAppBarElevation
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.root
-import com.github.kr328.clash.service.store.ServiceStore
 
 class AppSettingsDesign(
     context: Context,
     uiStore: UiStore,
-    srvStore: ServiceStore,
+    private var dynamicNotification: Boolean,
     behavior: Behavior,
-    running: Boolean,
     onHideIconChange: (hide: Boolean) -> Unit,
 ) : Design<AppSettingsDesign.Request>(context) {
     enum class Request {
-        ReCreateAllActivities
+        ReCreateAllActivities, ApplyNotification
     }
+
+    fun showTraffic(): Boolean = dynamicNotification
 
     private val binding = DesignSettingsCommonBinding
         .inflate(context.layoutInflater, context.root, false)
@@ -91,12 +91,14 @@ class AppSettingsDesign(
             category(R.string.service)
 
             switch(
-                value = srvStore::dynamicNotification,
+                value = ::dynamicNotification,
                 icon = R.drawable.ic_baseline_domain,
                 title = R.string.show_traffic,
                 summary = R.string.show_traffic_summary
             ) {
-                enabled = !running
+                listener = OnChangedListener {
+                    requests.trySend(Request.ApplyNotification)
+                }
             }
         }
 

@@ -54,8 +54,6 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                 if (current == loaded && changed != null && changed != loaded)
                     continue
 
-                loaded = current
-
                 val active = ImportedDao().queryByUUID(current)
                     ?: throw NullPointerException("No profile selected")
 
@@ -73,13 +71,21 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 service.sendProfileLoaded(current)
 
+                loaded = current
+                StatusProvider.configSucceeded = true
+                StatusProvider.configRevision.incrementAndGet()
                 ready.complete(Unit)
                 Log.d("Profile ${active.name} loaded")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                ready.completeExceptionally(e)
-                return enqueueEvent(LoadException(e.message ?: "Unknown"))
+                StatusProvider.configSucceeded = false
+                StatusProvider.configRevision.incrementAndGet()
+                if (loaded == null || changed != null) {
+                    ready.completeExceptionally(e)
+                    return enqueueEvent(LoadException(e.message ?: "Unknown"))
+                }
+                Log.w("Configuration override rejected", e)
             }
         }
     }

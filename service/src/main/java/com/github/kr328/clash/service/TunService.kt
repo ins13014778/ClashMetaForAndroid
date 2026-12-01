@@ -73,11 +73,16 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
                 }
             }
 
+            config.ready.await()
+            StatusProvider.tetheringReady = root != null && store.rootTethering
+            StatusProvider.runtimeReady = true
+
             while (isActive) {
                 val quit = select<Boolean> {
                     rootStopped?.onAwait {
                         root?.close()
                         root = null
+                        StatusProvider.tetheringReady = false
                         rootStopped = null
                         reportSharingFailure(message = it)
                         false
@@ -140,11 +145,10 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     }
 
     override fun onDestroy() {
-        StatusProvider.serviceRunning = false
-
-        sendClashStopped(reason)
-
         cancelAndJoinBlocking()
+
+        StatusProvider.serviceRunning = false
+        sendClashStopped(reason)
 
         Log.i("TunService destroyed: ${reason ?: "successfully"}")
 

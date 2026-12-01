@@ -8,6 +8,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ConfigurationOverride(
+    @SerialName("cmfa-custom-routing")
+    var customRouting: List<CustomRouting>? = null,
+
+    @SerialName("cmfa-port-forwards")
+    var portForwards: List<PortForward>? = null,
+
     @SerialName("port")
     var httpPort: Int? = null,
 
