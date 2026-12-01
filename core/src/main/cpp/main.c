@@ -136,6 +136,19 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeStopTun(JNIEnv *env, jobjec
 }
 
 JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeStartRootTun(JNIEnv *env, jobject thiz,
+                                                                 jint fd, jstring gateway) {
+    scoped_string _gateway = get_string(gateway);
+    scoped_string error = startRootTun(fd, _gateway);
+    return error == NULL ? NULL : new_string(error);
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeStopRootTun(JNIEnv *env, jobject thiz) {
+    stopRootTun();
+}
+
+JNIEXPORT jstring JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeStartHttp(JNIEnv *env, jobject thiz,
                                                                jstring listen_at) {
     TRACE_METHOD();

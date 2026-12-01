@@ -8,6 +8,47 @@ plugins {
     id("com.android.application")
 }
 
+val rootTunSource = layout.projectDirectory.file("src/main/root/open_tun.c")
+val rootTunLibs = layout.buildDirectory.dir("generated/rootTunLibs")
+val rootTunNdk = androidComponents.sdkComponents.ndkDirectory
+val buildRootTun = tasks.register("buildRootTun") {
+    inputs.file(rootTunSource)
+    inputs.property("ndkVersion", android.ndkVersion)
+    outputs.dir(rootTunLibs)
+    doLast {
+        val compilerDir = rootTunNdk.get().dir("toolchains/llvm/prebuilt").asFile
+            .listFiles()?.singleOrNull { it.isDirectory }
+            ?: error("Android NDK LLVM toolchain not found")
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        val compiler = compilerDir.resolve(if (windows) "bin/clang.exe" else "bin/clang")
+        val targets = mapOf(
+            "arm64-v8a" to "aarch64-linux-android21",
+            "armeabi-v7a" to "armv7a-linux-androideabi21",
+            "x86" to "i686-linux-android21",
+            "x86_64" to "x86_64-linux-android21",
+        )
+        targets.forEach { (abi, target) ->
+            val output = rootTunLibs.get().file("$abi/libcmfa_root_tun.so").asFile
+            output.parentFile.mkdirs()
+            exec {
+                commandLine(compiler, "--target=$target", "-Wall", "-Wextra", "-Werror",
+                    "-O2", "-fPIE", "-pie", "-Wl,-z,max-page-size=16384",
+                    rootTunSource.asFile, "-o", output)
+            }
+        }
+    }
+}
+
+android {
+    sourceSets["main"].jniLibs.srcDir(rootTunLibs)
+    // The package installer extracts executables stored under lib/<abi>.
+    packaging.jniLibs.useLegacyPackaging = true
+}
+
+tasks.named("preBuild") {
+    dependsOn(buildRootTun)
+}
+
 dependencies {
     compileOnly(project(":hideapi"))
 

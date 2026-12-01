@@ -6,12 +6,14 @@ import android.content.Intent
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import android.widget.Toast
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.constants.Components
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.clash.clashRuntime
 import com.github.kr328.clash.service.clash.module.*
 import com.github.kr328.clash.service.model.AccessControlMode
+import com.github.kr328.clash.service.root.RootTunSession
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 import com.github.kr328.clash.service.util.parseCIDR
@@ -43,11 +45,43 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         install(TimeZoneModule(self))
         install(SuspendModule(self))
 
+        var root: RootTunSession? = null
+        var rootStopped: Deferred<String>? = null
         try {
             tun.open()
+            if (store.rootTethering) {
+                try {
+                    val session = coroutineScope {
+                        val opening = async {
+                            config.ready.await()
+                            RootTunSession.open(self, false, true, store.allowIpv6)
+                                .also { root = it }
+                        }
+                        select<RootTunSession?> {
+                            close.onEvent {
+                                opening.cancelAndJoin()
+                                null
+                            }
+                            opening.onAwait { it }
+                        }
+                    } ?: return@clashRuntime
+                    rootStopped = async(Dispatchers.IO) { session.awaitStopped() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    reportSharingFailure(e)
+                }
+            }
 
             while (isActive) {
                 val quit = select<Boolean> {
+                    rootStopped?.onAwait {
+                        root?.close()
+                        root = null
+                        rootStopped = null
+                        reportSharingFailure(message = it)
+                        false
+                    }
                     close.onEvent {
                         true
                     }
@@ -67,12 +101,17 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
                 if (quit) break
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Create clash runtime: ${e.message}", e)
 
             reason = e.message
         } finally {
             withContext(NonCancellable) {
+                rootStopped?.cancel()
+                root?.close()
+                TunModule.requestStop()
                 tun.close()
 
                 stopSelf()
@@ -101,8 +140,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     }
 
     override fun onDestroy() {
-        TunModule.requestStop()
-
         StatusProvider.serviceRunning = false
 
         sendClashStopped(reason)
@@ -118,6 +155,13 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         super.onTrimMemory(level)
 
         runtime.requestGc()
+    }
+
+    private suspend fun reportSharingFailure(error: Exception? = null, message: String? = error?.message) {
+        if (error != null) Log.e("Root tethering failed", error)
+        withContext(Dispatchers.Main.immediate) {
+            Toast.makeText(self, message?.lineSequence()?.firstOrNull() ?: getString(R.string.root_tun_failed), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun TunModule.open() {

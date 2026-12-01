@@ -22,7 +22,7 @@ class NetworkSettingsDesign(
     running: Boolean,
 ) : Design<NetworkSettingsDesign.Request>(context) {
     enum class Request {
-        StartAccessControlList
+        StartAccessControlList, ShowRootDiagnostics
     }
 
     private val binding = DesignSettingsCommonBinding
@@ -45,14 +45,8 @@ class NetworkSettingsDesign(
                 value = uiStore::enableVpn,
                 icon = R.drawable.ic_baseline_vpn_lock,
                 title = R.string.route_system_traffic,
-                summary = R.string.routing_via_vpn_service
-            ) {
-                listener = OnChangedListener {
-                    vpnDependencies.forEach {
-                        it.enabled = uiStore.enableVpn
-                    }
-                }
-            }
+                summary = R.string.routing_via_vpn_service,
+            )
 
             category(R.string.vpn_service_options)
 
@@ -77,7 +71,7 @@ class NetworkSettingsDesign(
                 configure = vpnDependencies::add,
             )
 
-            switch(
+            val ipv6 = switch(
                 value = srvStore::allowIpv6,
                 title = R.string.allow_ipv6,
                 summary = R.string.allow_ipv6_summary,
@@ -132,15 +126,37 @@ class NetworkSettingsDesign(
                 }
             }
 
-            if (running) {
-                vpn.enabled = false
+            category(R.string.root_options)
 
-                vpnDependencies.forEach {
-                    it.enabled = false
+            val rootMode = switch(
+                value = srvStore::rootMode,
+                title = R.string.root_mode,
+                summary = R.string.root_mode_summary,
+            )
+            val rootTethering = switch(
+                value = srvStore::rootTethering,
+                title = R.string.root_tethering,
+                summary = R.string.root_tethering_summary,
+            )
+
+            if (running && (srvStore.rootMode || srvStore.rootTethering)) {
+                clickable(title = R.string.root_diagnostics) {
+                    clicked { requests.trySend(Request.ShowRootDiagnostics) }
                 }
-            } else {
-                vpn.listener?.onChanged()
             }
+
+            val updateAvailability = OnChangedListener {
+                val rootEnabled = srvStore.rootMode
+                val vpnEnabled = uiStore.enableVpn && !rootEnabled
+                vpn.enabled = !running && !rootEnabled
+                vpnDependencies.forEach { it.enabled = !running && vpnEnabled }
+                ipv6.enabled = !running && (rootEnabled || vpnEnabled)
+                rootMode.enabled = !running
+                rootTethering.enabled = !running && (rootEnabled || vpnEnabled)
+            }
+            vpn.listener = updateAvailability
+            rootMode.listener = updateAvailability
+            updateAvailability.onChanged()
         }
 
         binding.content.addView(screen.root)

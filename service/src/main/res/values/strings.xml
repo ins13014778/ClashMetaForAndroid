@@ -18,4 +18,17 @@
     <string name="provider_files">Provider Files</string>
     <string name="profile_updater">Profile Updater</string>
     <string name="profile_updating">Profile Updating</string>
+    <string name="root_permission_required">Root access is required. Grant Clash permission in your root manager and try again.</string>
+    <string name="root_tun_failed">Root routing stopped or could not start. Check your device’s Root and TUN support.</string>
+    <string name="root_stage_failure">Root startup failed at %1$s.</string>
+    <string name="root_stage_auth">Root authorization</string>
+    <string name="root_stage_create_tun">creating the TUN interface</string>
+    <string name="root_stage_configure_tun">configuring the TUN interface</string>
+    <string name="root_stage_mihomo">starting the Mihomo TUN stack</string>
+    <string name="root_stage_ipv4">installing IPv4 routing</string>
+    <string name="root_stage_ipv6">installing IPv6 routing</string>
+    <string name="root_stage_tethering">configuring hotspot sharing</string>
+    <string name="root_stage_running">running the Root routing session</string>
+    <string name="root_helper_unavailable">The installed TUN executable is missing or cannot run.</string>
+    <string name="root_fd_unavailable">The TUN helper could not pass a valid descriptor to the app.</string>
 </resources>

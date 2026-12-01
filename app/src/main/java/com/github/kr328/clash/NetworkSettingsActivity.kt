@@ -2,6 +2,10 @@ package com.github.kr328.clash
 
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.design.NetworkSettingsDesign
+import com.github.kr328.clash.design.R as DesignR
+import com.github.kr328.clash.util.withClash
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import com.github.kr328.clash.service.store.ServiceStore
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
@@ -30,10 +34,27 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
                     when (it) {
                         NetworkSettingsDesign.Request.StartAccessControlList ->
                             startActivity(AccessControlActivity::class.intent)
+                        NetworkSettingsDesign.Request.ShowRootDiagnostics -> showRootDiagnostics()
                     }
                 }
             }
         }
     }
 
+    private suspend fun showRootDiagnostics() {
+        val message = try {
+            val mode = withClash { queryTunnelState().mode.name }
+            getString(DesignR.string.root_diagnostics_mode, mode) + "\n" + readRootRoutingDiagnostics()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            getString(DesignR.string.root_diagnostics_unavailable)
+        }
+        if (isFinishing) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(DesignR.string.root_diagnostics)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
 }

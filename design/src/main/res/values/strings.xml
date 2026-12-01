@@ -373,4 +373,13 @@
     <string name="shortcut_start_long">Start Clash service</string>
     <string name="shortcut_stop_short">Stop Clash</string>
     <string name="shortcut_stop_long">Stop Clash service</string>
+    <string name="root_options">Root options</string>
+    <string name="root_mode">Root transparent proxy</string>
+    <string name="root_mode_summary">Route this phone through Clash with root access. Android VPN app filters do not apply in this mode.</string>
+    <string name="root_tethering">Share Clash with hotspot and USB devices</string>
+    <string name="root_tethering_summary">Use root to route tethered devices through Clash. Works with Android VPN or Root mode.</string>
+    <string name="root_diagnostics">Root routing diagnosis</string>
+    <string name="root_diagnostics_mode">Mihomo mode %1$s</string>
+    <string name="root_diagnostics_values">TUN %1$s\nMarked route %2$s\nLocal rule hits %3$s\nTether interfaces %4$s\nTether packets sent to TUN %5$s\nPackets into Mihomo %6$s\nPackets from Mihomo %7$s</string>
+    <string name="root_diagnostics_unavailable">Root diagnostics unavailable. Start Root proxy or tether sharing and verify root access.</string>
 </resources>

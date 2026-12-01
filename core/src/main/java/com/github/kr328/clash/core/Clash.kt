@@ -92,6 +92,12 @@ object Clash {
         Bridge.nativeStopTun()
     }
 
+    fun startRootTun(fd: Int, gateway: String): String? = Bridge.nativeStartRootTun(fd, gateway)
+
+    fun stopRootTun() {
+        Bridge.nativeStopRootTun()
+    }
+
     fun startHttp(listenAt: String): String? {
         return Bridge.nativeStartHttp(listenAt)
     }

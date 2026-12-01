@@ -263,4 +263,13 @@
     <string name="override_destination">Override Destination</string>
     <string name="import_from_qr_no_permission">相機權限受限，請前往設定開啟。</string>
     <string name="import_from_qr_exception">發生系統未知異常，操作失敗。</string>
+    <string name="root_options">Root 設定</string>
+    <string name="root_mode">啟用 Root 透明代理</string>
+    <string name="root_mode_summary">使用 Root 權限將本機流量交給 Clash。此模式下，系統 VPN 的應用程式篩選不生效。</string>
+    <string name="root_tethering">與熱點及 USB 裝置共享 Clash</string>
+    <string name="root_tethering_summary">使用 Root 權限將 Wi-Fi 熱點及 USB 網路共享裝置的流量交給 Clash。支援系統 VPN 和 Root 模式。</string>
+    <string name="root_diagnostics">Root 流量診斷</string>
+    <string name="root_diagnostics_mode">Mihomo 模式 %1$s</string>
+    <string name="root_diagnostics_values">TUN 介面 %1$s\n帶標記流量的出口 %2$s\n本機規則命中 %3$s\n共享介面 %4$s\n熱點送入 TUN 的封包數 %5$s\n送入 Mihomo 的封包數 %6$s\nMihomo 回傳的封包數 %7$s</string>
+    <string name="root_diagnostics_unavailable">無法讀取 Root 診斷。請確認已啟動 Root 代理或共享，並已授權。</string>
 </resources>

@@ -17,6 +17,7 @@ import (
 
 var rTunLock sync.Mutex
 var rTun *remoteTun
+var rootTun io.Closer
 
 type remoteTun struct {
 	closer   io.Closer
@@ -83,7 +84,7 @@ func startTun(fd C.int, stack, gateway, portal, dns C.c_string, callback unsafe.
 
 	app.ApplyTunContext(remote.markSocket, remote.querySocketUid)
 
-	closer, err := tun.Start(f, s, g, p, d)
+	closer, err := tun.Start(f, s, g, p, d, 9000)
 	if err != nil {
 		remote.close()
 
@@ -105,5 +106,37 @@ func stopTun() {
 	if rTun != nil {
 		rTun.close()
 		rTun = nil
+	}
+}
+
+// Keep the Root listener independent of the Android VPN listener and its socket hooks.
+//
+//export startRootTun
+func startRootTun(fd C.int, gateway C.c_string) *C.char {
+	rTunLock.Lock()
+	defer rTunLock.Unlock()
+
+	if rootTun != nil {
+		_ = rootTun.Close()
+		rootTun = nil
+	}
+
+	listener, err := tun.Start(int(fd), "mips", C.GoString(gateway), "", "0.0.0.0", 1500)
+	if err != nil {
+		return C.CString(err.Error())
+	}
+
+	rootTun = listener
+	return nil
+}
+
+//export stopRootTun
+func stopRootTun() {
+	rTunLock.Lock()
+	defer rTunLock.Unlock()
+
+	if rootTun != nil {
+		_ = rootTun.Close()
+		rootTun = nil
 	}
 }

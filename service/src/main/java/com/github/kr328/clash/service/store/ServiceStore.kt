@@ -20,6 +20,16 @@ class ServiceStore(context: Context) {
         to = { it?.toString() ?: "" }
     )
 
+    var rootMode by store.boolean(
+        key = "root_mode",
+        defaultValue = false
+    )
+
+    var rootTethering by store.boolean(
+        key = "root_tethering",
+        defaultValue = false
+    )
+
     var bypassPrivateNetwork: Boolean by store.boolean(
         key = "bypass_private_network",
         defaultValue = true

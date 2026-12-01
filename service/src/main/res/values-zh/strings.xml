@@ -16,4 +16,17 @@
     <string name="profile_updating">配置更新中</string>
     <string name="profile_service_status">配置文件服务状态</string>
     <string name="profile_process_result">配置文件处理结果</string>
+    <string name="root_permission_required">此功能需要 Root 权限。请在 Root 管理器中授权 Clash 后重试。</string>
+    <string name="root_tun_failed">Root 路由已停止或无法启动。请检查设备的 Root 授权和 TUN 支持。</string>
+    <string name="root_stage_failure">Root 启动失败，阶段：%1$s。</string>
+    <string name="root_stage_auth">Root 授权</string>
+    <string name="root_stage_create_tun">创建 TUN 接口</string>
+    <string name="root_stage_configure_tun">配置 TUN 接口</string>
+    <string name="root_stage_mihomo">启动 Mihomo TUN 协议栈</string>
+    <string name="root_stage_ipv4">安装 IPv4 路由</string>
+    <string name="root_stage_ipv6">安装 IPv6 路由</string>
+    <string name="root_stage_tethering">配置热点共享</string>
+    <string name="root_stage_running">运行 Root 路由会话</string>
+    <string name="root_helper_unavailable">安装包里的 TUN 程序缺失或无法执行。</string>
+    <string name="root_fd_unavailable">TUN 进程无法把有效的接口句柄交给应用。</string>
 </resources>

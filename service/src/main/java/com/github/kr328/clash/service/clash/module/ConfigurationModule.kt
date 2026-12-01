@@ -10,12 +10,16 @@ import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendProfileLoaded
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.selects.select
 import java.util.*
 
 class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadException>(service) {
     data class LoadException(val message: String)
+
+    val ready = CompletableDeferred<Unit>()
 
     private val store = ServiceStore(service)
     private val reload = Channel<Unit>(Channel.CONFLATED)
@@ -69,8 +73,12 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 service.sendProfileLoaded(current)
 
+                ready.complete(Unit)
                 Log.d("Profile ${active.name} loaded")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                ready.completeExceptionally(e)
                 return enqueueEvent(LoadException(e.message ?: "Unknown"))
             }
         }

@@ -282,4 +282,13 @@
     <string name="shortcut_start_long">启动 Clash 服务</string>
     <string name="shortcut_stop_short">停止 Clash</string>
     <string name="shortcut_stop_long">停止 Clash 服务</string>
+    <string name="root_options">Root 设置</string>
+    <string name="root_mode">启用 Root 透明代理</string>
+    <string name="root_mode_summary">使用 Root 权限将本机流量交给 Clash。此模式下，系统 VPN 的应用筛选不生效。</string>
+    <string name="root_tethering">与热点及 USB 设备共享 Clash</string>
+    <string name="root_tethering_summary">使用 Root 权限将 Wi-Fi 热点及 USB 共享设备的流量交给 Clash。支持系统 VPN 和 Root 模式。</string>
+    <string name="root_diagnostics">Root 流量诊断</string>
+    <string name="root_diagnostics_mode">Mihomo 模式 %1$s</string>
+    <string name="root_diagnostics_values">TUN 接口 %1$s\n带标记流量的出口 %2$s\n本机规则命中 %3$s\n共享接口 %4$s\n热点送入 TUN 的包数 %5$s\n送入 Mihomo 的包数 %6$s\nMihomo 返回的包数 %7$s</string>
+    <string name="root_diagnostics_unavailable">无法读取 Root 诊断。请确认已启动 Root 代理或共享，并已授权。</string>
 </resources>

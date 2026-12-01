@@ -6,11 +6,18 @@ import android.os.IBinder
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.clash.clashRuntime
 import com.github.kr328.clash.service.clash.module.*
+import com.github.kr328.clash.service.root.RootTunSession
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 import com.github.kr328.clash.service.util.sendClashStarted
 import com.github.kr328.clash.service.util.sendClashStopped
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
@@ -37,9 +44,32 @@ class ClashService : BaseService() {
         install(TimeZoneModule(self))
         install(SuspendModule(self))
 
+        var root: RootTunSession? = null
+        var rootStopped: Deferred<String>? = null
         try {
+            if (store.rootMode) {
+                val session = coroutineScope {
+                    val opening = async {
+                        config.ready.await()
+                        RootTunSession.open(self, true, store.rootTethering, store.allowIpv6)
+                            .also { root = it }
+                    }
+                    select<RootTunSession?> {
+                        close.onEvent {
+                            opening.cancelAndJoin()
+                            null
+                        }
+                        opening.onAwait { it }
+                    }
+                } ?: return@clashRuntime
+                rootStopped = async(Dispatchers.IO) { session.awaitStopped() }
+            }
             while (isActive) {
                 val quit = select<Boolean> {
+                    rootStopped?.onAwait {
+                        reason = it
+                        true
+                    }
                     close.onEvent {
                         true
                     }
@@ -55,12 +85,16 @@ class ClashService : BaseService() {
 
                 if (quit) break
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Create clash runtime: ${e.message}", e)
 
             reason = e.message
         } finally {
             withContext(NonCancellable) {
+                rootStopped?.cancel()
+                root?.close()
                 stopSelf()
             }
         }

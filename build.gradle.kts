@@ -42,6 +42,10 @@ subprojects {
         return localProperties.getProperty(key)
     }
 
+    val customAppLabel = if (isApp)
+        queryConfigProperty("custom.application.label")?.toString()?.takeIf { it.isNotBlank() }
+    else null
+
     extensions.configure<BaseExtension> {
         buildFeatures.buildConfig = true
         defaultConfig {
@@ -58,8 +62,8 @@ subprojects {
             minSdk = 21
             targetSdk = 35
 
-            versionName = "2.11.37"
-            versionCode = 211037
+            versionName = "2.11.37.2"
+            versionCode = 211039
 
             resValue("string", "release_name", "v$versionName")
             resValue("integer", "release_code", "$versionCode")
@@ -108,8 +112,8 @@ subprojects {
 
                 buildConfigField("boolean", "PREMIUM", "Boolean.parseBoolean(\"false\")")
 
-                resValue("string", "launch_name", "@string/launch_name_alpha")
-                resValue("string", "application_name", "@string/application_name_alpha")
+                resValue("string", "launch_name", customAppLabel ?: "@string/launch_name_alpha")
+                resValue("string", "application_name", customAppLabel ?: "@string/application_name_alpha")
 
                 if (isApp && !removeSuffix) {
                     applicationIdSuffix = ".alpha"
@@ -125,8 +129,8 @@ subprojects {
 
                 buildConfigField("boolean", "PREMIUM", "Boolean.parseBoolean(\"false\")")
 
-                resValue("string", "launch_name", "@string/launch_name_meta")
-                resValue("string", "application_name", "@string/application_name_meta")
+                resValue("string", "launch_name", customAppLabel ?: "@string/launch_name_meta")
+                resValue("string", "application_name", customAppLabel ?: "@string/application_name_meta")
 
                 if (isApp && !removeSuffix) {
                     applicationIdSuffix = ".meta"
@@ -151,7 +155,7 @@ subprojects {
                         keystore.inputStream().use(this::load)
                     }
 
-                    storeFile = rootProject.file("release.keystore")
+                    storeFile = rootProject.file(prop.getProperty("keystore.path", "release.keystore"))
                     storePassword = prop.getProperty("keystore.password")!!
                     keyAlias = prop.getProperty("key.alias")!!
                     keyPassword = prop.getProperty("key.password")!!
@@ -161,8 +165,9 @@ subprojects {
 
         buildTypes {
             named("release") {
-                isMinifyEnabled = isApp
-                isShrinkResources = isApp
+                val minifyRelease = isApp && queryConfigProperty("release.minify") != "false"
+                isMinifyEnabled = minifyRelease
+                isShrinkResources = minifyRelease
                 signingConfig = signingConfigs.findByName("release") ?: signingConfigs["debug"]
                 proguardFiles(
                     getDefaultProguardFile("proguard-android-optimize.txt"),

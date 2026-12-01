@@ -14,7 +14,7 @@ import (
 	"github.com/metacubex/mihomo/tunnel"
 )
 
-func Start(fd int, stack, gateway, portal, dns string) (io.Closer, error) {
+func Start(fd int, stack, gateway, portal, dns string, mtu uint32) (io.Closer, error) {
 	log.Debugln("TUN: fd = %d, stack = %s, gateway = %s, portal = %s, dns = %s", fd, stack, gateway, portal, dns)
 
 	tunStack, ok := C.StackTypeMapping[strings.ToLower(stack)]
@@ -60,7 +60,7 @@ func Start(fd int, stack, gateway, portal, dns string) (io.Closer, error) {
 		AutoDetectInterface: false, // implements by VpnService::protect
 		Inet4Address:        prefix4,
 		Inet6Address:        prefix6,
-		MTU:                 9000, // private const val TUN_MTU = 9000 in TunService.kt
+		MTU:                 mtu,
 		FileDescriptor:      fd,
 	}
 
