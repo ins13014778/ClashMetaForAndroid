@@ -22,6 +22,11 @@
 
 -dontobfuscate
 
+# Keep the Data Binding entry points checked in each release APK.
+-keep class androidx.databinding.DataBinderMapperImpl { *; }
+-keep interface androidx.databinding.DataBindingComponent
+-keep class com.github.kr328.clash.design.DataBinderMapperImpl { *; }
+
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     public static void checkNotNull(...);
     public static void checkExpressionValueIsNotNull(...);

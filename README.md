@@ -1,5 +1,7 @@
 # Clash Meta Root
 
+> v2.11.37.4 的发布 APK 缺少首页使用的 Data Binding 类，启动时会闪退。v2.11.37.5 源码在 Release 打包时检查这些类。已有安装需要用原签名的新版覆盖更新，独立修复版可与旧版并排安装。
+
 Clash Meta for Android 的 Root 增强版，使用 Mihomo 内核，支持日常 VPN 模式和 Root 模式。项目基于 [MetaCubeX/ClashMetaForAndroid](https://github.com/MetaCubeX/ClashMetaForAndroid)。
 
 ## 新增功能

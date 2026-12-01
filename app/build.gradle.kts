@@ -1,6 +1,8 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.net.URL
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.zip.ZipFile
 
 plugins {
     kotlin("android")
@@ -47,6 +49,63 @@ android {
 
 tasks.named("preBuild") {
     dependsOn(buildRootTun)
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val variantName = variant.name.replaceFirstChar(Char::uppercaseChar)
+    val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
+    val sdkDirectory = androidComponents.sdkComponents.sdkDirectory
+    val buildToolsVersion = android.buildToolsVersion
+    val tool = if (System.getProperty("os.name").startsWith("Windows")) "dexdump.exe" else "dexdump"
+
+    val verifyBindings = tasks.register("verify${variantName}LauncherBindings") {
+        group = "verification"
+        description = "Checks that release APKs contain the Data Binding classes used at launch."
+        inputs.dir(apkDirectory)
+
+        doLast {
+            val dexdump = sdkDirectory.get().file("build-tools/$buildToolsVersion/$tool").asFile
+            val apks = apkDirectory.get().asFile.listFiles { file -> file.extension == "apk" }.orEmpty()
+            check(apks.isNotEmpty()) { "No APKs found for ${variant.name}" }
+
+            for (apk in apks) {
+                val missing = mutableSetOf(
+                    "Landroidx/databinding/DataBinderMapperImpl;",
+                    "Landroidx/databinding/DataBindingComponent;",
+                    "Lcom/github/kr328/clash/design/DataBinderMapperImpl;",
+                )
+                ZipFile(apk).use { archive ->
+                    val dexEntries = archive.entries().asSequence()
+                        .filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
+                    for (entry in dexEntries) {
+                        val dex = temporaryDir.resolve(entry.name)
+                        try {
+                            archive.getInputStream(entry).use { input ->
+                                dex.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            val process = ProcessBuilder(dexdump.absolutePath, dex.absolutePath)
+                                .redirectErrorStream(true).start()
+                            process.inputStream.bufferedReader().useLines { lines ->
+                                lines.forEach { line ->
+                                    if (line.trimStart().startsWith("Class descriptor")) {
+                                        missing.remove(line.substringAfter('\'').substringBefore('\''))
+                                    }
+                                }
+                            }
+                            check(process.waitFor() == 0) { "Could not read ${apk.name}!${entry.name}" }
+                            if (missing.isEmpty()) break
+                        } finally {
+                            dex.delete()
+                        }
+                    }
+                }
+                check(missing.isEmpty()) {
+                    "${apk.name} is missing launcher bindings: ${missing.joinToString()}. Rebuild with all annotation processing tasks enabled."
+                }
+            }
+        }
+    }
+    tasks.matching { it.name == "assemble$variantName" }.configureEach { dependsOn(verifyBindings) }
 }
 
 dependencies {
