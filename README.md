@@ -6,6 +6,8 @@ Clash Meta for Android 的 Root 增强版，使用 Mihomo 内核，支持日常 
 
 ## v2.11.37.7 更新记录
 
+仓库维护者已于 2026 年 12 月 1 日确认此版可在小米 15／Android 17 上正常使用。
+
 - **共享自动接管**。Clash 开启 Root 共享后，自动识别 Wi-Fi 热点和 USB 网络共享。Android 16 及更新版本优先使用系统事件，旧系统或事件接口不可用时定时检测。单个接口插拔只更新它的转发规则，5G/Wi-Fi 出口变化时保留已安装的下游规则。
 - **每设备分流**。进入 **设置 → 网络 → Root 设置 → 共享网络**，选共享设备后分配节点、策略组、直连或拒绝。按设备 MAC 保存，重新发现设备时跟进 IP 变更。规则模式下立即影响新建连接。
 - **实测诊断**。在共享设备的浏览器里测手机到设备的延迟、上下行，也可加测该设备经共享网络到 Cloudflare 的延迟、上下行和公网出口 IP。
@@ -57,6 +59,20 @@ Clash Meta for Android 的 Root 增强版，使用 Mihomo 内核，支持日常 
 - **设置 → 覆盖** 可更改 Mihomo 监听端口和局域网代理。**设置 → 网络 → MCP 智能体控制** 提供 Agent 接入。
 - [MCP 接入、工具表和远程连接](tools/mcp/README.md)
 - [开发维护 Skill](skills/clash-meta-root/SKILL.md)
+
+## 正式版签名与覆盖更新
+
+| 项目 | 值 |
+| --- | --- |
+| 版本 | v2.11.37.7 · versionCode `211044` |
+| 应用包名 | `com.github.metacubex.clash.root.recovery` |
+| APK | `ClashMeta-Root-Recovery-v2.11.37.7-arm64-release.apk` |
+| 签名证书 SHA-256 | `b454e2b77487976a51710e283edb0d8f3dcda7fef65c8247ed4b3d10724d72e6` |
+| APK SHA-256 | `938b3b7ce81bd806650d005b908ec67f21e419e57431031dffdc416b3018fc11` |
+
+此版与 v2.11.37.6 Recovery 使用同一签名。用 `apksigner verify --print-certs <APK>` 核对签名证书指纹，用 `sha256sum <APK>` 核对下载文件。续签使用原 Recovery 私钥。开发维护文档记录了加密签名备份的恢复方法。
+
+[正式版下载](https://github.com/ins13014778/ClashMetaForAndroid/releases/tag/v2.11.37.7) · [公开签名证书](skills/clash-meta-root/references/recovery-cert.pem) · [签名恢复说明](skills/clash-meta-root/references/release.md#恢复原签名)
 
 ## 构建 ARM64 Release
 
