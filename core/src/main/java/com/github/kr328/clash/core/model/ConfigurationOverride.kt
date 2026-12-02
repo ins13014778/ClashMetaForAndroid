@@ -41,6 +41,9 @@ data class ConfigurationOverride(
     @SerialName("mode")
     var mode: TunnelState.Mode? = null,
 
+    @SerialName("cmfa-follow-profile-mode")
+    var followProfileMode: Boolean? = null,
+
     @SerialName("log-level")
     var logLevel: LogMessage.Level? = null,
 

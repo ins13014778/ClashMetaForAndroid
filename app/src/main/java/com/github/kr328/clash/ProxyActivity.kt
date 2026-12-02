@@ -2,7 +2,7 @@ package com.github.kr328.clash
 
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.core.model.Proxy
+import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.ProxyDesign
 import com.github.kr328.clash.design.model.ProxyState
 import com.github.kr328.clash.util.withClash
@@ -14,7 +14,14 @@ import kotlinx.coroutines.sync.withPermit
 
 class ProxyActivity : BaseActivity<ProxyDesign>() {
     override suspend fun main() {
-        val mode = withClash { queryOverride(Clash.OverrideSlot.Session).mode }
+        val mode = withClash {
+            val session = queryOverride(Clash.OverrideSlot.Session)
+            session.mode ?: if (session.followProfileMode == true) {
+                null
+            } else {
+                queryOverride(Clash.OverrideSlot.Persist).mode ?: TunnelState.Mode.Rule
+            }
+        }
         val names = withClash { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
         val states = List(names.size) { ProxyState("?") }
         val unorderedStates = names.indices.map { names[it] to states[it] }.toMap()
@@ -106,6 +113,7 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                                 val o = queryOverride(Clash.OverrideSlot.Session)
 
                                 o.mode = it.mode
+                                o.followProfileMode = if (it.mode == null) true else null
 
                                 patchOverride(Clash.OverrideSlot.Session, o)
                             }

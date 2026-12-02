@@ -14,6 +14,7 @@ import (
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
+	"github.com/metacubex/mihomo/tunnel"
 )
 
 var processors = []processor{
@@ -32,14 +33,24 @@ var processors = []processor{
 type processor func(cfg *config.RawConfig, profileDir string) error
 
 func patchOverride(cfg *config.RawConfig, _ string) error {
-	if err := json.NewDecoder(strings.NewReader(ReadOverride(OverrideSlotPersist))).Decode(cfg); err != nil {
-		log.Warnln("Apply persist override: %s", err.Error())
+	applyOverrides(cfg, ReadOverride(OverrideSlotPersist), ReadOverride(OverrideSlotSession))
+	return nil
+}
+
+func applyOverrides(cfg *config.RawConfig, persist, session string) {
+	var policy struct {
+		FollowProfileMode bool `json:"cmfa-follow-profile-mode"`
 	}
-	if err := json.NewDecoder(strings.NewReader(ReadOverride(OverrideSlotSession))).Decode(cfg); err != nil {
-		log.Warnln("Apply session override: %s", err.Error())
+	if err := json.Unmarshal([]byte(session), &policy); err != nil || !policy.FollowProfileMode {
+		cfg.Mode = tunnel.Rule
 	}
 
-	return nil
+	if err := json.NewDecoder(strings.NewReader(persist)).Decode(cfg); err != nil {
+		log.Warnln("Apply persist override: %s", err.Error())
+	}
+	if err := json.NewDecoder(strings.NewReader(session)).Decode(cfg); err != nil {
+		log.Warnln("Apply session override: %s", err.Error())
+	}
 }
 
 func patchExternalController(cfg *config.RawConfig, _ string) error {
